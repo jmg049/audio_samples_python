@@ -301,6 +301,7 @@ reveal_type(sequence.recurrence_to_lag(array))
 
 def test_unknown_precision_is_not_guessed(tmp_path):
     """Audio read from a file and arrays of unknown dtype must not get the first overload's precision."""
+    pytest.importorskip("mypy")
     path = tmp_path / "unknown.py"
     path.write_text(UNKNOWN_SOURCE)
     run = subprocess.run(
