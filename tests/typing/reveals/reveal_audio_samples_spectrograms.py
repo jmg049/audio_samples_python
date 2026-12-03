@@ -9,9 +9,7 @@ from typing_extensions import reveal_type
 
 import numpy as np
 
-from typing import final
-from typing_extensions import Self
-from typing import Optional, Any, ClassVar
+from typing import Any, Optional, final
 import numpy as np
 import numpy.typing as npt
 from numpy.typing import ArrayLike, DTypeLike
@@ -143,20 +141,20 @@ def r_WindowType__gaussian__1(std: float) -> None:
 def r_WindowType__custom__1(coefficients: ArrayLike, normalize: Optional[str]) -> None:
     reveal_type(WindowType.custom(coefficients, normalize))
 
-def r_WindowType__make_hanning__1(n: int) -> None:
-    reveal_type(WindowType.make_hanning(n))
+def r_WindowType__make_hanning__1(n: int, dtype: str) -> None:
+    reveal_type(WindowType.make_hanning(n, dtype))
 
-def r_WindowType__make_hamming__1(n: int) -> None:
-    reveal_type(WindowType.make_hamming(n))
+def r_WindowType__make_hamming__1(n: int, dtype: str) -> None:
+    reveal_type(WindowType.make_hamming(n, dtype))
 
-def r_WindowType__make_blackman__1(n: int) -> None:
-    reveal_type(WindowType.make_blackman(n))
+def r_WindowType__make_blackman__1(n: int, dtype: str) -> None:
+    reveal_type(WindowType.make_blackman(n, dtype))
 
-def r_WindowType__make_kaiser__1(n: int, beta: float) -> None:
-    reveal_type(WindowType.make_kaiser(n, beta))
+def r_WindowType__make_kaiser__1(n: int, beta: float, dtype: str) -> None:
+    reveal_type(WindowType.make_kaiser(n, beta, dtype))
 
-def r_WindowType__make_gaussian__1(n: int, std: float) -> None:
-    reveal_type(WindowType.make_gaussian(n, std))
+def r_WindowType__make_gaussian__1(n: int, std: float, dtype: str) -> None:
+    reveal_type(WindowType.make_gaussian(n, std, dtype))
 
 
 def r_StftParams__n_fft__1(self_: StftParams) -> None:
@@ -197,6 +195,9 @@ def r_MelParams__f_min__1(self_: MelParams) -> None:
 
 def r_MelParams__f_max__1(self_: MelParams) -> None:
     reveal_type(self_.f_max)
+
+def r_MelParams__norm__1(self_: MelParams) -> None:
+    reveal_type(self_.norm)
 
 
 def r_ErbParams__n_filters__1(self_: ErbParams) -> None:
@@ -258,17 +259,26 @@ def r_ITDSpectrogramParams__magphase_power__1(self_: ITDSpectrogramParams) -> No
 def r_StftResult__data__1(self_: StftResult) -> None:
     reveal_type(self_.data)
 
+def r_StftResult__dtype__1(self_: StftResult) -> None:
+    reveal_type(self_.dtype)
+
 def r_StftResult__sample_rate__1(self_: StftResult) -> None:
     reveal_type(self_.sample_rate)
 
 def r_StftResult__params__1(self_: StftResult) -> None:
     reveal_type(self_.params)
 
+def r_StftResult__frequencies__1(self_: StftResult) -> None:
+    reveal_type(self_.frequencies)
+
 def r_StftResult__n_bins__1(self_: StftResult) -> None:
     reveal_type(self_.n_bins)
 
 def r_StftResult__n_frames__1(self_: StftResult) -> None:
     reveal_type(self_.n_frames)
+
+def r_StftResult__shape__1(self_: StftResult) -> None:
+    reveal_type(self_.shape)
 
 def r_StftResult__frequency_resolution__1(self_: StftResult) -> None:
     reveal_type(self_.frequency_resolution)
@@ -279,7 +289,7 @@ def r_StftResult__time_resolution__1(self_: StftResult) -> None:
 def r_StftResult__norm__1(self_: StftResult) -> None:
     reveal_type(self_.norm())
 
-def r_StftResult____array____1(self_: StftResult, dtype: DTypeLike | None) -> None:
+def r_StftResult____array____1(self_: StftResult, dtype: Optional[DTypeLike]) -> None:
     reveal_type(self_.__array__(dtype))
 
 def r_StftResult____dlpack_device____1() -> None:
@@ -288,8 +298,65 @@ def r_StftResult____dlpack_device____1() -> None:
 def r_StftResult____dlpack____1(self_: StftResult, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
     reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
 
+def r_Chromagram__data__1(self_: Chromagram) -> None:
+    reveal_type(self_.data)
+
+def r_Chromagram__dtype__1(self_: Chromagram) -> None:
+    reveal_type(self_.dtype)
+
+def r_Chromagram__n_frames__1(self_: Chromagram) -> None:
+    reveal_type(self_.n_frames)
+
+def r_Chromagram__n_bins__1(self_: Chromagram) -> None:
+    reveal_type(self_.n_bins)
+
+def r_Chromagram__shape__1(self_: Chromagram) -> None:
+    reveal_type(self_.shape)
+
+def r_Chromagram__params__1(self_: Chromagram) -> None:
+    reveal_type(self_.params)
+
+def r_Chromagram____array____1(self_: Chromagram, dtype: Optional[DTypeLike]) -> None:
+    reveal_type(self_.__array__(dtype))
+
+def r_Chromagram____dlpack_device____1() -> None:
+    reveal_type(Chromagram.__dlpack_device__())
+
+def r_Chromagram____dlpack____1(self_: Chromagram, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
+    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
+
+def r_Mfcc__data__1(self_: Mfcc) -> None:
+    reveal_type(self_.data)
+
+def r_Mfcc__dtype__1(self_: Mfcc) -> None:
+    reveal_type(self_.dtype)
+
+def r_Mfcc__n_frames__1(self_: Mfcc) -> None:
+    reveal_type(self_.n_frames)
+
+def r_Mfcc__n_bins__1(self_: Mfcc) -> None:
+    reveal_type(self_.n_bins)
+
+def r_Mfcc__shape__1(self_: Mfcc) -> None:
+    reveal_type(self_.shape)
+
+def r_Mfcc__params__1(self_: Mfcc) -> None:
+    reveal_type(self_.params)
+
+def r_Mfcc____array____1(self_: Mfcc, dtype: Optional[DTypeLike]) -> None:
+    reveal_type(self_.__array__(dtype))
+
+def r_Mfcc____dlpack_device____1() -> None:
+    reveal_type(Mfcc.__dlpack_device__())
+
+def r_Mfcc____dlpack____1(self_: Mfcc, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
+    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
+
 def r_Spectrogram__data__1(self_: Spectrogram) -> None:
     reveal_type(self_.data)
+
+def r_Spectrogram__dtype__1(self_: Spectrogram) -> None:
+    reveal_type(self_.dtype)
 
 def r_Spectrogram__frequencies__1(self_: Spectrogram) -> None:
     reveal_type(self_.frequencies)
@@ -318,10 +385,10 @@ def r_Spectrogram__db_range__1(self_: Spectrogram) -> None:
 def r_Spectrogram____len____1(self_: Spectrogram) -> None:
     reveal_type(self_.__len__())
 
-def r_Spectrogram____getitem____1(self_: Spectrogram, index: Any) -> None:
-    reveal_type(self_.__getitem__(index))
+def r_Spectrogram____getitem____1(self_: Spectrogram, key: Any) -> None:
+    reveal_type(self_.__getitem__(key))
 
-def r_Spectrogram____array____1(self_: Spectrogram, dtype: DTypeLike | None) -> None:
+def r_Spectrogram____array____1(self_: Spectrogram, dtype: Optional[DTypeLike]) -> None:
     reveal_type(self_.__array__(dtype))
 
 def r_Spectrogram__T__1(self_: Spectrogram) -> None:
@@ -340,50 +407,53 @@ def r_Spectrogram____dlpack____1(self_: Spectrogram, *, stream: Optional[int], m
     reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
 
 
-def r_SpectrogramPlanner__linear_power_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams) -> None:
-    reveal_type(self_.linear_power_plan(params))
+def r_SpectrogramPlanner__linear_power_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, dtype: str) -> None:
+    reveal_type(self_.linear_power_plan(params, dtype))
 
-def r_SpectrogramPlanner__linear_magnitude_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams) -> None:
-    reveal_type(self_.linear_magnitude_plan(params))
+def r_SpectrogramPlanner__linear_magnitude_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, dtype: str) -> None:
+    reveal_type(self_.linear_magnitude_plan(params, dtype))
 
-def r_SpectrogramPlanner__linear_db_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, db_params: LogParams) -> None:
-    reveal_type(self_.linear_db_plan(params, db_params))
+def r_SpectrogramPlanner__linear_db_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, db_params: LogParams, dtype: str) -> None:
+    reveal_type(self_.linear_db_plan(params, db_params, dtype))
 
-def r_SpectrogramPlanner__mel_power_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, mel_params: MelParams) -> None:
-    reveal_type(self_.mel_power_plan(params, mel_params))
+def r_SpectrogramPlanner__mel_power_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, mel_params: MelParams, dtype: str) -> None:
+    reveal_type(self_.mel_power_plan(params, mel_params, dtype))
 
-def r_SpectrogramPlanner__mel_magnitude_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, mel_params: MelParams) -> None:
-    reveal_type(self_.mel_magnitude_plan(params, mel_params))
+def r_SpectrogramPlanner__mel_magnitude_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, mel_params: MelParams, dtype: str) -> None:
+    reveal_type(self_.mel_magnitude_plan(params, mel_params, dtype))
 
-def r_SpectrogramPlanner__mel_db_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, mel_params: MelParams, db_params: LogParams) -> None:
-    reveal_type(self_.mel_db_plan(params, mel_params, db_params))
+def r_SpectrogramPlanner__mel_db_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, mel_params: MelParams, db_params: LogParams, dtype: str) -> None:
+    reveal_type(self_.mel_db_plan(params, mel_params, db_params, dtype))
 
-def r_SpectrogramPlanner__erb_power_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, erb_params: ErbParams) -> None:
-    reveal_type(self_.erb_power_plan(params, erb_params))
+def r_SpectrogramPlanner__erb_power_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, erb_params: ErbParams, dtype: str) -> None:
+    reveal_type(self_.erb_power_plan(params, erb_params, dtype))
 
-def r_SpectrogramPlanner__erb_magnitude_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, erb_params: ErbParams) -> None:
-    reveal_type(self_.erb_magnitude_plan(params, erb_params))
+def r_SpectrogramPlanner__erb_magnitude_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, erb_params: ErbParams, dtype: str) -> None:
+    reveal_type(self_.erb_magnitude_plan(params, erb_params, dtype))
 
-def r_SpectrogramPlanner__erb_db_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, erb_params: ErbParams, db_params: LogParams) -> None:
-    reveal_type(self_.erb_db_plan(params, erb_params, db_params))
+def r_SpectrogramPlanner__erb_db_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, erb_params: ErbParams, db_params: LogParams, dtype: str) -> None:
+    reveal_type(self_.erb_db_plan(params, erb_params, db_params, dtype))
 
-def r_SpectrogramPlanner__loghz_power_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, loghz_params: LogHzParams) -> None:
-    reveal_type(self_.loghz_power_plan(params, loghz_params))
+def r_SpectrogramPlanner__loghz_power_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, loghz_params: LogHzParams, dtype: str) -> None:
+    reveal_type(self_.loghz_power_plan(params, loghz_params, dtype))
 
-def r_SpectrogramPlanner__loghz_magnitude_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, loghz_params: LogHzParams) -> None:
-    reveal_type(self_.loghz_magnitude_plan(params, loghz_params))
+def r_SpectrogramPlanner__loghz_magnitude_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, loghz_params: LogHzParams, dtype: str) -> None:
+    reveal_type(self_.loghz_magnitude_plan(params, loghz_params, dtype))
 
-def r_SpectrogramPlanner__loghz_db_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, loghz_params: LogHzParams, db_params: LogParams) -> None:
-    reveal_type(self_.loghz_db_plan(params, loghz_params, db_params))
+def r_SpectrogramPlanner__loghz_db_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, loghz_params: LogHzParams, db_params: LogParams, dtype: str) -> None:
+    reveal_type(self_.loghz_db_plan(params, loghz_params, db_params, dtype))
 
-def r_SpectrogramPlanner__cqt_power_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, cqt_params: CqtParams) -> None:
-    reveal_type(self_.cqt_power_plan(params, cqt_params))
+def r_SpectrogramPlanner__cqt_power_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, cqt_params: CqtParams, dtype: str) -> None:
+    reveal_type(self_.cqt_power_plan(params, cqt_params, dtype))
 
-def r_SpectrogramPlanner__cqt_magnitude_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, cqt_params: CqtParams) -> None:
-    reveal_type(self_.cqt_magnitude_plan(params, cqt_params))
+def r_SpectrogramPlanner__cqt_magnitude_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, cqt_params: CqtParams, dtype: str) -> None:
+    reveal_type(self_.cqt_magnitude_plan(params, cqt_params, dtype))
 
-def r_SpectrogramPlanner__cqt_db_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, cqt_params: CqtParams, db_params: LogParams) -> None:
-    reveal_type(self_.cqt_db_plan(params, cqt_params, db_params))
+def r_SpectrogramPlanner__cqt_db_plan__1(self_: SpectrogramPlanner, params: SpectrogramParams, cqt_params: CqtParams, db_params: LogParams, dtype: str) -> None:
+    reveal_type(self_.cqt_db_plan(params, cqt_params, db_params, dtype))
+
+def r_LinearPowerPlan__dtype__1(self_: LinearPowerPlan) -> None:
+    reveal_type(self_.dtype)
 
 def r_LinearPowerPlan__compute__1(self_: LinearPowerPlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
@@ -394,6 +464,9 @@ def r_LinearPowerPlan__compute_frame__1(self_: LinearPowerPlan, samples: ArrayLi
 def r_LinearPowerPlan__output_shape__1(self_: LinearPowerPlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
 
+def r_LinearMagnitudePlan__dtype__1(self_: LinearMagnitudePlan) -> None:
+    reveal_type(self_.dtype)
+
 def r_LinearMagnitudePlan__compute__1(self_: LinearMagnitudePlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
 
@@ -402,6 +475,9 @@ def r_LinearMagnitudePlan__compute_frame__1(self_: LinearMagnitudePlan, samples:
 
 def r_LinearMagnitudePlan__output_shape__1(self_: LinearMagnitudePlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
+
+def r_LinearDbPlan__dtype__1(self_: LinearDbPlan) -> None:
+    reveal_type(self_.dtype)
 
 def r_LinearDbPlan__compute__1(self_: LinearDbPlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
@@ -412,6 +488,9 @@ def r_LinearDbPlan__compute_frame__1(self_: LinearDbPlan, samples: ArrayLike, fr
 def r_LinearDbPlan__output_shape__1(self_: LinearDbPlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
 
+def r_MelPowerPlan__dtype__1(self_: MelPowerPlan) -> None:
+    reveal_type(self_.dtype)
+
 def r_MelPowerPlan__compute__1(self_: MelPowerPlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
 
@@ -420,6 +499,9 @@ def r_MelPowerPlan__compute_frame__1(self_: MelPowerPlan, samples: ArrayLike, fr
 
 def r_MelPowerPlan__output_shape__1(self_: MelPowerPlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
+
+def r_MelMagnitudePlan__dtype__1(self_: MelMagnitudePlan) -> None:
+    reveal_type(self_.dtype)
 
 def r_MelMagnitudePlan__compute__1(self_: MelMagnitudePlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
@@ -430,6 +512,9 @@ def r_MelMagnitudePlan__compute_frame__1(self_: MelMagnitudePlan, samples: Array
 def r_MelMagnitudePlan__output_shape__1(self_: MelMagnitudePlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
 
+def r_MelDbPlan__dtype__1(self_: MelDbPlan) -> None:
+    reveal_type(self_.dtype)
+
 def r_MelDbPlan__compute__1(self_: MelDbPlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
 
@@ -438,6 +523,9 @@ def r_MelDbPlan__compute_frame__1(self_: MelDbPlan, samples: ArrayLike, frame_id
 
 def r_MelDbPlan__output_shape__1(self_: MelDbPlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
+
+def r_ErbPowerPlan__dtype__1(self_: ErbPowerPlan) -> None:
+    reveal_type(self_.dtype)
 
 def r_ErbPowerPlan__compute__1(self_: ErbPowerPlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
@@ -448,6 +536,9 @@ def r_ErbPowerPlan__compute_frame__1(self_: ErbPowerPlan, samples: ArrayLike, fr
 def r_ErbPowerPlan__output_shape__1(self_: ErbPowerPlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
 
+def r_ErbMagnitudePlan__dtype__1(self_: ErbMagnitudePlan) -> None:
+    reveal_type(self_.dtype)
+
 def r_ErbMagnitudePlan__compute__1(self_: ErbMagnitudePlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
 
@@ -456,6 +547,9 @@ def r_ErbMagnitudePlan__compute_frame__1(self_: ErbMagnitudePlan, samples: Array
 
 def r_ErbMagnitudePlan__output_shape__1(self_: ErbMagnitudePlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
+
+def r_ErbDbPlan__dtype__1(self_: ErbDbPlan) -> None:
+    reveal_type(self_.dtype)
 
 def r_ErbDbPlan__compute__1(self_: ErbDbPlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
@@ -466,6 +560,9 @@ def r_ErbDbPlan__compute_frame__1(self_: ErbDbPlan, samples: ArrayLike, frame_id
 def r_ErbDbPlan__output_shape__1(self_: ErbDbPlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
 
+def r_LogHzPowerPlan__dtype__1(self_: LogHzPowerPlan) -> None:
+    reveal_type(self_.dtype)
+
 def r_LogHzPowerPlan__compute__1(self_: LogHzPowerPlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
 
@@ -474,6 +571,9 @@ def r_LogHzPowerPlan__compute_frame__1(self_: LogHzPowerPlan, samples: ArrayLike
 
 def r_LogHzPowerPlan__output_shape__1(self_: LogHzPowerPlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
+
+def r_LogHzMagnitudePlan__dtype__1(self_: LogHzMagnitudePlan) -> None:
+    reveal_type(self_.dtype)
 
 def r_LogHzMagnitudePlan__compute__1(self_: LogHzMagnitudePlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
@@ -484,6 +584,9 @@ def r_LogHzMagnitudePlan__compute_frame__1(self_: LogHzMagnitudePlan, samples: A
 def r_LogHzMagnitudePlan__output_shape__1(self_: LogHzMagnitudePlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
 
+def r_LogHzDbPlan__dtype__1(self_: LogHzDbPlan) -> None:
+    reveal_type(self_.dtype)
+
 def r_LogHzDbPlan__compute__1(self_: LogHzDbPlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
 
@@ -492,6 +595,9 @@ def r_LogHzDbPlan__compute_frame__1(self_: LogHzDbPlan, samples: ArrayLike, fram
 
 def r_LogHzDbPlan__output_shape__1(self_: LogHzDbPlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
+
+def r_CqtPowerPlan__dtype__1(self_: CqtPowerPlan) -> None:
+    reveal_type(self_.dtype)
 
 def r_CqtPowerPlan__compute__1(self_: CqtPowerPlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
@@ -502,6 +608,9 @@ def r_CqtPowerPlan__compute_frame__1(self_: CqtPowerPlan, samples: ArrayLike, fr
 def r_CqtPowerPlan__output_shape__1(self_: CqtPowerPlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
 
+def r_CqtMagnitudePlan__dtype__1(self_: CqtMagnitudePlan) -> None:
+    reveal_type(self_.dtype)
+
 def r_CqtMagnitudePlan__compute__1(self_: CqtMagnitudePlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
 
@@ -510,6 +619,9 @@ def r_CqtMagnitudePlan__compute_frame__1(self_: CqtMagnitudePlan, samples: Array
 
 def r_CqtMagnitudePlan__output_shape__1(self_: CqtMagnitudePlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
+
+def r_CqtDbPlan__dtype__1(self_: CqtDbPlan) -> None:
+    reveal_type(self_.dtype)
 
 def r_CqtDbPlan__compute__1(self_: CqtDbPlan, samples: ArrayLike) -> None:
     reveal_type(self_.compute(samples))
@@ -520,56 +632,98 @@ def r_CqtDbPlan__compute_frame__1(self_: CqtDbPlan, samples: ArrayLike, frame_id
 def r_CqtDbPlan__output_shape__1(self_: CqtDbPlan, signal_length: int) -> None:
     reveal_type(self_.output_shape(signal_length))
 
-def r_compute_linear_power_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_linear_power_spectrogram(samples, params, db))
+def r_compute_linear_power_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_linear_power_spectrogram(samples, params, db, dtype))
 
-def r_compute_linear_magnitude_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_linear_magnitude_spectrogram(samples, params, db))
+def r_compute_linear_magnitude_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_linear_magnitude_spectrogram(samples, params, db, dtype))
 
-def r_compute_linear_db_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_linear_db_spectrogram(samples, params, db))
+def r_compute_linear_db_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_linear_db_spectrogram(samples, params, db, dtype))
 
-def r_compute_mel_power_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, mel_params: MelParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_mel_power_spectrogram(samples, params, mel_params, db))
+def r_compute_mel_power_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, mel_params: MelParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_mel_power_spectrogram(samples, params, mel_params, db, dtype))
 
-def r_compute_mel_magnitude_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, mel_params: MelParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_mel_magnitude_spectrogram(samples, params, mel_params, db))
+def r_compute_mel_magnitude_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, mel_params: MelParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_mel_magnitude_spectrogram(samples, params, mel_params, db, dtype))
 
-def r_compute_mel_db_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, mel_params: MelParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_mel_db_spectrogram(samples, params, mel_params, db))
+def r_compute_mel_db_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, mel_params: MelParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_mel_db_spectrogram(samples, params, mel_params, db, dtype))
 
-def r_compute_erb_power_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, erb_params: ErbParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_erb_power_spectrogram(samples, params, erb_params, db))
+def r_compute_erb_power_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, erb_params: ErbParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_erb_power_spectrogram(samples, params, erb_params, db, dtype))
 
-def r_compute_erb_magnitude_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, erb_params: ErbParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_erb_magnitude_spectrogram(samples, params, erb_params, db))
+def r_compute_erb_magnitude_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, erb_params: ErbParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_erb_magnitude_spectrogram(samples, params, erb_params, db, dtype))
 
-def r_compute_erb_db_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, erb_params: ErbParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_erb_db_spectrogram(samples, params, erb_params, db))
+def r_compute_erb_db_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, erb_params: ErbParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_erb_db_spectrogram(samples, params, erb_params, db, dtype))
 
-def r_compute_loghz_power_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, loghz_params: LogHzParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_loghz_power_spectrogram(samples, params, loghz_params, db))
+def r_compute_loghz_power_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, loghz_params: LogHzParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_loghz_power_spectrogram(samples, params, loghz_params, db, dtype))
 
-def r_compute_loghz_magnitude_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, loghz_params: LogHzParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_loghz_magnitude_spectrogram(samples, params, loghz_params, db))
+def r_compute_loghz_magnitude_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, loghz_params: LogHzParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_loghz_magnitude_spectrogram(samples, params, loghz_params, db, dtype))
 
-def r_compute_loghz_db_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, loghz_params: LogHzParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_loghz_db_spectrogram(samples, params, loghz_params, db))
+def r_compute_loghz_db_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, loghz_params: LogHzParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_loghz_db_spectrogram(samples, params, loghz_params, db, dtype))
 
-def r_compute_cqt_power_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, cqt_params: CqtParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_cqt_power_spectrogram(samples, params, cqt_params, db))
+def r_compute_cqt_power_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, cqt_params: CqtParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_cqt_power_spectrogram(samples, params, cqt_params, db, dtype))
 
-def r_compute_cqt_magnitude_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, cqt_params: CqtParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_cqt_magnitude_spectrogram(samples, params, cqt_params, db))
+def r_compute_cqt_magnitude_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, cqt_params: CqtParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_cqt_magnitude_spectrogram(samples, params, cqt_params, db, dtype))
 
-def r_compute_cqt_db_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, cqt_params: CqtParams, db: Optional[LogParams]) -> None:
-    reveal_type(compute_cqt_db_spectrogram(samples, params, cqt_params, db))
+def r_compute_cqt_db_spectrogram__1(samples: ArrayLike, params: SpectrogramParams, cqt_params: CqtParams, db: Optional[LogParams], dtype: str) -> None:
+    reveal_type(compute_cqt_db_spectrogram(samples, params, cqt_params, db, dtype))
 
-def r_compute_itd_spectrogram__1(audio: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: ITDSpectrogramParams) -> None:
-    reveal_type(compute_itd_spectrogram(audio, params))
+def r_ItdSpectrogram__data__1(self_: ItdSpectrogram) -> None:
+    reveal_type(self_.data)
 
-def r_compute_itd_spectrogram_diff__1(reference: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], test: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: ITDSpectrogramParams) -> None:
-    reveal_type(compute_itd_spectrogram_diff(reference, test, params))
+def r_ItdSpectrogram__dtype__1(self_: ItdSpectrogram) -> None:
+    reveal_type(self_.dtype)
+
+def r_ItdSpectrogram__n_bins__1(self_: ItdSpectrogram) -> None:
+    reveal_type(self_.n_bins)
+
+def r_ItdSpectrogram__n_frames__1(self_: ItdSpectrogram) -> None:
+    reveal_type(self_.n_frames)
+
+def r_ItdSpectrogram__shape__1(self_: ItdSpectrogram) -> None:
+    reveal_type(self_.shape)
+
+def r_ItdSpectrogram__frequencies__1(self_: ItdSpectrogram) -> None:
+    reveal_type(self_.frequencies)
+
+def r_ItdSpectrogram__times__1(self_: ItdSpectrogram) -> None:
+    reveal_type(self_.times)
+
+def r_ItdSpectrogram__frequency_range__1(self_: ItdSpectrogram) -> None:
+    reveal_type(self_.frequency_range())
+
+def r_ItdSpectrogram__duration__1(self_: ItdSpectrogram) -> None:
+    reveal_type(self_.duration())
+
+def r_ItdSpectrogram__params__1(self_: ItdSpectrogram) -> None:
+    reveal_type(self_.params)
+
+def r_ItdSpectrogram__histogram__1(self_: ItdSpectrogram, num_bins: Optional[int], delay_range: Optional[tuple[float, float]], energy_weighted: bool, normalize: bool) -> None:
+    reveal_type(self_.histogram(num_bins, delay_range, energy_weighted, normalize))
+
+def r_ItdSpectrogram____array____1(self_: ItdSpectrogram, dtype: Optional[DTypeLike]) -> None:
+    reveal_type(self_.__array__(dtype))
+
+def r_ItdSpectrogram____dlpack_device____1() -> None:
+    reveal_type(ItdSpectrogram.__dlpack_device__())
+
+def r_ItdSpectrogram____dlpack____1(self_: ItdSpectrogram, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
+    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
+
+def r_compute_itd_spectrogram__1(audio: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: ITDSpectrogramParams, dtype: str) -> None:
+    reveal_type(compute_itd_spectrogram(audio, params, dtype))
+
+def r_compute_itd_spectrogram_diff__1(reference: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], test: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: ITDSpectrogramParams, dtype: str) -> None:
+    reveal_type(compute_itd_spectrogram_diff(reference, test, params, dtype))
 
 
 def r_IPDSpectrogramParams__spectrogram_params__1(self_: IPDSpectrogramParams) -> None:
@@ -584,8 +738,50 @@ def r_IPDSpectrogramParams__end_freq__1(self_: IPDSpectrogramParams) -> None:
 def r_IPDSpectrogramParams__wrapped__1(self_: IPDSpectrogramParams) -> None:
     reveal_type(self_.wrapped)
 
-def r_compute_ipd_spectrogram__1(audio: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: IPDSpectrogramParams) -> None:
-    reveal_type(compute_ipd_spectrogram(audio, params))
+def r_IpdSpectrogram__data__1(self_: IpdSpectrogram) -> None:
+    reveal_type(self_.data)
+
+def r_IpdSpectrogram__dtype__1(self_: IpdSpectrogram) -> None:
+    reveal_type(self_.dtype)
+
+def r_IpdSpectrogram__n_bins__1(self_: IpdSpectrogram) -> None:
+    reveal_type(self_.n_bins)
+
+def r_IpdSpectrogram__n_frames__1(self_: IpdSpectrogram) -> None:
+    reveal_type(self_.n_frames)
+
+def r_IpdSpectrogram__shape__1(self_: IpdSpectrogram) -> None:
+    reveal_type(self_.shape)
+
+def r_IpdSpectrogram__frequencies__1(self_: IpdSpectrogram) -> None:
+    reveal_type(self_.frequencies)
+
+def r_IpdSpectrogram__times__1(self_: IpdSpectrogram) -> None:
+    reveal_type(self_.times)
+
+def r_IpdSpectrogram__frequency_range__1(self_: IpdSpectrogram) -> None:
+    reveal_type(self_.frequency_range())
+
+def r_IpdSpectrogram__duration__1(self_: IpdSpectrogram) -> None:
+    reveal_type(self_.duration())
+
+def r_IpdSpectrogram__params__1(self_: IpdSpectrogram) -> None:
+    reveal_type(self_.params)
+
+def r_IpdSpectrogram__histogram__1(self_: IpdSpectrogram, num_bins: Optional[int], phase_range: Optional[tuple[float, float]], energy_weighted: bool, normalize: bool) -> None:
+    reveal_type(self_.histogram(num_bins, phase_range, energy_weighted, normalize))
+
+def r_IpdSpectrogram____array____1(self_: IpdSpectrogram, dtype: Optional[DTypeLike]) -> None:
+    reveal_type(self_.__array__(dtype))
+
+def r_IpdSpectrogram____dlpack_device____1() -> None:
+    reveal_type(IpdSpectrogram.__dlpack_device__())
+
+def r_IpdSpectrogram____dlpack____1(self_: IpdSpectrogram, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
+    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
+
+def r_compute_ipd_spectrogram__1(audio: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: IPDSpectrogramParams, dtype: str) -> None:
+    reveal_type(compute_ipd_spectrogram(audio, params, dtype))
 
 
 def r_ILDSpectrogramParams__spectrogram_params__1(self_: ILDSpectrogramParams) -> None:
@@ -597,8 +793,50 @@ def r_ILDSpectrogramParams__start_freq__1(self_: ILDSpectrogramParams) -> None:
 def r_ILDSpectrogramParams__end_freq__1(self_: ILDSpectrogramParams) -> None:
     reveal_type(self_.end_freq)
 
-def r_compute_ild_spectrogram__1(audio: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: ILDSpectrogramParams) -> None:
-    reveal_type(compute_ild_spectrogram(audio, params))
+def r_IldSpectrogram__data__1(self_: IldSpectrogram) -> None:
+    reveal_type(self_.data)
+
+def r_IldSpectrogram__dtype__1(self_: IldSpectrogram) -> None:
+    reveal_type(self_.dtype)
+
+def r_IldSpectrogram__n_bins__1(self_: IldSpectrogram) -> None:
+    reveal_type(self_.n_bins)
+
+def r_IldSpectrogram__n_frames__1(self_: IldSpectrogram) -> None:
+    reveal_type(self_.n_frames)
+
+def r_IldSpectrogram__shape__1(self_: IldSpectrogram) -> None:
+    reveal_type(self_.shape)
+
+def r_IldSpectrogram__frequencies__1(self_: IldSpectrogram) -> None:
+    reveal_type(self_.frequencies)
+
+def r_IldSpectrogram__times__1(self_: IldSpectrogram) -> None:
+    reveal_type(self_.times)
+
+def r_IldSpectrogram__frequency_range__1(self_: IldSpectrogram) -> None:
+    reveal_type(self_.frequency_range())
+
+def r_IldSpectrogram__duration__1(self_: IldSpectrogram) -> None:
+    reveal_type(self_.duration())
+
+def r_IldSpectrogram__params__1(self_: IldSpectrogram) -> None:
+    reveal_type(self_.params)
+
+def r_IldSpectrogram__histogram__1(self_: IldSpectrogram, num_bins: Optional[int], db_range: Optional[tuple[float, float]], exponent: Optional[int], energy_weighted: bool, normalize: bool) -> None:
+    reveal_type(self_.histogram(num_bins, db_range, exponent, energy_weighted, normalize))
+
+def r_IldSpectrogram____array____1(self_: IldSpectrogram, dtype: Optional[DTypeLike]) -> None:
+    reveal_type(self_.__array__(dtype))
+
+def r_IldSpectrogram____dlpack_device____1() -> None:
+    reveal_type(IldSpectrogram.__dlpack_device__())
+
+def r_IldSpectrogram____dlpack____1(self_: IldSpectrogram, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
+    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
+
+def r_compute_ild_spectrogram__1(audio: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: ILDSpectrogramParams, dtype: str) -> None:
+    reveal_type(compute_ild_spectrogram(audio, params, dtype))
 
 
 def r_ILRSpectrogramParams__spectrogram_params__1(self_: ILRSpectrogramParams) -> None:
@@ -610,11 +848,53 @@ def r_ILRSpectrogramParams__start_freq__1(self_: ILRSpectrogramParams) -> None:
 def r_ILRSpectrogramParams__end_freq__1(self_: ILRSpectrogramParams) -> None:
     reveal_type(self_.end_freq)
 
-def r_compute_ilr_spectrogram__1(audio: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: ILRSpectrogramParams) -> None:
-    reveal_type(compute_ilr_spectrogram(audio, params))
+def r_IlrSpectrogram__data__1(self_: IlrSpectrogram) -> None:
+    reveal_type(self_.data)
 
-def r_compute_ilr_spectrogram_diff__1(reference: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], test: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: ILRSpectrogramParams) -> None:
-    reveal_type(compute_ilr_spectrogram_diff(reference, test, params))
+def r_IlrSpectrogram__dtype__1(self_: IlrSpectrogram) -> None:
+    reveal_type(self_.dtype)
+
+def r_IlrSpectrogram__n_bins__1(self_: IlrSpectrogram) -> None:
+    reveal_type(self_.n_bins)
+
+def r_IlrSpectrogram__n_frames__1(self_: IlrSpectrogram) -> None:
+    reveal_type(self_.n_frames)
+
+def r_IlrSpectrogram__shape__1(self_: IlrSpectrogram) -> None:
+    reveal_type(self_.shape)
+
+def r_IlrSpectrogram__frequencies__1(self_: IlrSpectrogram) -> None:
+    reveal_type(self_.frequencies)
+
+def r_IlrSpectrogram__times__1(self_: IlrSpectrogram) -> None:
+    reveal_type(self_.times)
+
+def r_IlrSpectrogram__frequency_range__1(self_: IlrSpectrogram) -> None:
+    reveal_type(self_.frequency_range())
+
+def r_IlrSpectrogram__duration__1(self_: IlrSpectrogram) -> None:
+    reveal_type(self_.duration())
+
+def r_IlrSpectrogram__params__1(self_: IlrSpectrogram) -> None:
+    reveal_type(self_.params)
+
+def r_IlrSpectrogram__histogram__1(self_: IlrSpectrogram, num_bins: Optional[int], ratio_range: Optional[tuple[float, float]], exponent: Optional[int], energy_weighted: bool, normalize: bool) -> None:
+    reveal_type(self_.histogram(num_bins, ratio_range, exponent, energy_weighted, normalize))
+
+def r_IlrSpectrogram____array____1(self_: IlrSpectrogram, dtype: Optional[DTypeLike]) -> None:
+    reveal_type(self_.__array__(dtype))
+
+def r_IlrSpectrogram____dlpack_device____1() -> None:
+    reveal_type(IlrSpectrogram.__dlpack_device__())
+
+def r_IlrSpectrogram____dlpack____1(self_: IlrSpectrogram, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
+    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
+
+def r_compute_ilr_spectrogram__1(audio: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: ILRSpectrogramParams, dtype: str) -> None:
+    reveal_type(compute_ilr_spectrogram(audio, params, dtype))
+
+def r_compute_ilr_spectrogram_diff__1(reference: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], test: npt.NDArray[np.float64] | list[npt.NDArray[np.float64]], params: ILRSpectrogramParams, dtype: str) -> None:
+    reveal_type(compute_ilr_spectrogram_diff(reference, test, params, dtype))
 
 
 def r_MdctParams__sine_window__1(window_size: int) -> None:
@@ -629,90 +909,93 @@ def r_MdctParams__hop_size__1(self_: MdctParams) -> None:
 def r_MdctParams__n_coefficients__1(self_: MdctParams) -> None:
     reveal_type(self_.n_coefficients)
 
-def r_mdct__1(samples: ArrayLike, params: MdctParams) -> None:
-    reveal_type(mdct(samples, params))
+def r_mdct__1(samples: ArrayLike, params: MdctParams, dtype: str) -> None:
+    reveal_type(mdct(samples, params, dtype))
 
-def r_imdct__1(coefficients: npt.NDArray[np.float64], params: MdctParams, original_length: Optional[int]) -> None:
-    reveal_type(imdct(coefficients, params, original_length))
+def r_imdct__1(coefficients: npt.NDArray[np.float64], params: MdctParams, original_length: Optional[int], dtype: str) -> None:
+    reveal_type(imdct(coefficients, params, original_length, dtype))
 
-def r_compute_chromagram__1(samples: ArrayLike, stft_params: StftParams, sample_rate: float, chroma_params: ChromaParams) -> None:
-    reveal_type(compute_chromagram(samples, stft_params, sample_rate, chroma_params))
+def r_compute_chromagram__1(samples: ArrayLike, stft_params: StftParams, sample_rate: float, chroma_params: ChromaParams, dtype: str) -> None:
+    reveal_type(compute_chromagram(samples, stft_params, sample_rate, chroma_params, dtype))
 
-def r_compute_mfcc__1(samples: ArrayLike, stft_params: StftParams, sample_rate: float, n_mels: int, mfcc_params: MfccParams) -> None:
-    reveal_type(compute_mfcc(samples, stft_params, sample_rate, n_mels, mfcc_params))
+def r_compute_mfcc__1(samples: ArrayLike, stft_params: StftParams, sample_rate: float, n_mels: int, mfcc_params: MfccParams, dtype: str) -> None:
+    reveal_type(compute_mfcc(samples, stft_params, sample_rate, n_mels, mfcc_params, dtype))
 
-def r_compute_stft__1(samples: ArrayLike, params: SpectrogramParams) -> None:
-    reveal_type(compute_stft(samples, params))
+def r_compute_stft__1(samples: ArrayLike, params: SpectrogramParams, dtype: str) -> None:
+    reveal_type(compute_stft(samples, params, dtype))
 
-def r_compute_fft__1(samples: ArrayLike, n_fft: int) -> None:
-    reveal_type(compute_fft(samples, n_fft))
+def r_compute_fft__1(samples: ArrayLike, n_fft: Optional[int], dtype: str) -> None:
+    reveal_type(compute_fft(samples, n_fft, dtype))
 
-def r_compute_rfft__1(samples: ArrayLike, n_fft: int) -> None:
-    reveal_type(compute_rfft(samples, n_fft))
+def r_compute_rfft__1(samples: ArrayLike, n_fft: int, dtype: str) -> None:
+    reveal_type(compute_rfft(samples, n_fft, dtype))
 
-def r_compute_irfft__1(spectrum: ArrayLike, n_fft: int) -> None:
-    reveal_type(compute_irfft(spectrum, n_fft))
+def r_compute_irfft__1(spectrum: ArrayLike, n_fft: int, dtype: str) -> None:
+    reveal_type(compute_irfft(spectrum, n_fft, dtype))
 
-def r_compute_power_spectrum__1(samples: ArrayLike, n_fft: int, window: Optional[WindowType]) -> None:
-    reveal_type(compute_power_spectrum(samples, n_fft, window))
+def r_compute_power_spectrum__1(samples: ArrayLike, n_fft: int, window: Optional[WindowType], dtype: str) -> None:
+    reveal_type(compute_power_spectrum(samples, n_fft, window, dtype))
 
-def r_compute_magnitude_spectrum__1(samples: ArrayLike, n_fft: int, window: Optional[WindowType]) -> None:
-    reveal_type(compute_magnitude_spectrum(samples, n_fft, window))
+def r_compute_magnitude_spectrum__1(samples: ArrayLike, n_fft: int, window: Optional[WindowType], dtype: str) -> None:
+    reveal_type(compute_magnitude_spectrum(samples, n_fft, window, dtype))
 
-def r_compute_istft__1(stft_matrix: ArrayLike, n_fft: int, hop_size: int, window: WindowType, center: bool) -> None:
-    reveal_type(compute_istft(stft_matrix, n_fft, hop_size, window, center))
+def r_compute_istft__1(stft_matrix: ArrayLike, n_fft: int, hop_size: int, window: WindowType, center: bool, dtype: str) -> None:
+    reveal_type(compute_istft(stft_matrix, n_fft, hop_size, window, center, dtype))
 
-def r_fft2d__1(data: ArrayLike) -> None:
-    reveal_type(fft2d(data))
+def r_fft2d__1(data: ArrayLike, dtype: str) -> None:
+    reveal_type(fft2d(data, dtype))
 
-def r_ifft2d__1(spectrum: ArrayLike, output_ncols: int) -> None:
-    reveal_type(ifft2d(spectrum, output_ncols))
+def r_ifft2d__1(spectrum: ArrayLike, output_ncols: int, dtype: str) -> None:
+    reveal_type(ifft2d(spectrum, output_ncols, dtype))
 
-def r_power_spectrum_2d__1(data: ArrayLike) -> None:
-    reveal_type(power_spectrum_2d(data))
+def r_power_spectrum_2d__1(data: ArrayLike, dtype: str) -> None:
+    reveal_type(power_spectrum_2d(data, dtype))
 
-def r_magnitude_spectrum_2d__1(data: ArrayLike) -> None:
-    reveal_type(magnitude_spectrum_2d(data))
+def r_magnitude_spectrum_2d__1(data: ArrayLike, dtype: str) -> None:
+    reveal_type(magnitude_spectrum_2d(data, dtype))
 
-def r_fftshift__1(arr: ArrayLike) -> None:
-    reveal_type(fftshift(arr))
+def r_fftshift__1(arr: ArrayLike, dtype: str) -> None:
+    reveal_type(fftshift(arr, dtype))
 
-def r_ifftshift__1(arr: ArrayLike) -> None:
-    reveal_type(ifftshift(arr))
+def r_ifftshift__1(arr: ArrayLike, dtype: str) -> None:
+    reveal_type(ifftshift(arr, dtype))
 
-def r_fftfreq__1(n: int, d: float) -> None:
-    reveal_type(fftfreq(n, d))
+def r_fftfreq__1(n: int, d: float, dtype: str) -> None:
+    reveal_type(fftfreq(n, d, dtype))
 
-def r_rfftfreq__1(n: int, d: float) -> None:
-    reveal_type(rfftfreq(n, d))
+def r_rfftfreq__1(n: int, d: float, dtype: str) -> None:
+    reveal_type(rfftfreq(n, d, dtype))
 
-def r_fftshift_1d__1(arr: ArrayLike) -> None:
-    reveal_type(fftshift_1d(arr))
+def r_fftshift_1d__1(arr: ArrayLike, dtype: str) -> None:
+    reveal_type(fftshift_1d(arr, dtype))
 
-def r_ifftshift_1d__1(arr: ArrayLike) -> None:
-    reveal_type(ifftshift_1d(arr))
+def r_ifftshift_1d__1(arr: ArrayLike, dtype: str) -> None:
+    reveal_type(ifftshift_1d(arr, dtype))
 
-def r_gaussian_kernel_2d__1(size: int, sigma: float) -> None:
-    reveal_type(gaussian_kernel_2d(size, sigma))
+def r_gaussian_kernel_2d__1(size: int, sigma: float, dtype: str) -> None:
+    reveal_type(gaussian_kernel_2d(size, sigma, dtype))
 
-def r_convolve_fft__1(image: ArrayLike, kernel: ArrayLike) -> None:
-    reveal_type(convolve_fft(image, kernel))
+def r_convolve_fft__1(image: ArrayLike, kernel: ArrayLike, dtype: str) -> None:
+    reveal_type(convolve_fft(image, kernel, dtype))
 
-def r_lowpass_filter__1(image: ArrayLike, cutoff_fraction: float) -> None:
-    reveal_type(lowpass_filter(image, cutoff_fraction))
+def r_lowpass_filter__1(image: ArrayLike, cutoff_fraction: float, dtype: str) -> None:
+    reveal_type(lowpass_filter(image, cutoff_fraction, dtype))
 
-def r_highpass_filter__1(image: ArrayLike, cutoff_fraction: float) -> None:
-    reveal_type(highpass_filter(image, cutoff_fraction))
+def r_highpass_filter__1(image: ArrayLike, cutoff_fraction: float, dtype: str) -> None:
+    reveal_type(highpass_filter(image, cutoff_fraction, dtype))
 
-def r_bandpass_filter__1(image: ArrayLike, low_cutoff: float, high_cutoff: float) -> None:
-    reveal_type(bandpass_filter(image, low_cutoff, high_cutoff))
+def r_bandpass_filter__1(image: ArrayLike, low_cutoff: float, high_cutoff: float, dtype: str) -> None:
+    reveal_type(bandpass_filter(image, low_cutoff, high_cutoff, dtype))
 
-def r_detect_edges_fft__1(image: ArrayLike) -> None:
-    reveal_type(detect_edges_fft(image))
+def r_detect_edges_fft__1(image: ArrayLike, dtype: str) -> None:
+    reveal_type(detect_edges_fft(image, dtype))
 
-def r_sharpen_fft__1(image: ArrayLike, amount: float) -> None:
-    reveal_type(sharpen_fft(image, amount))
+def r_sharpen_fft__1(image: ArrayLike, amount: float, dtype: str) -> None:
+    reveal_type(sharpen_fft(image, amount, dtype))
 
+
+def r_Fft2dPlanner__dtype__1(self_: Fft2dPlanner) -> None:
+    reveal_type(self_.dtype)
 
 def r_Fft2dPlanner__fft2d__1(self_: Fft2dPlanner, data: ArrayLike) -> None:
     reveal_type(self_.fft2d(data))
@@ -731,93 +1014,3 @@ def r_clear_fft_plan_cache__1() -> None:
 
 def r_fft_plan_cache_info__1() -> None:
     reveal_type(fft_plan_cache_info())
-
-def r_Mfcc____array____1(self_: Mfcc, dtype: DTypeLike | None) -> None:
-    reveal_type(self_.__array__(dtype))
-
-def r_Mfcc____dlpack_device____1() -> None:
-    reveal_type(Mfcc.__dlpack_device__())
-
-def r_Mfcc____dlpack____1(self_: Mfcc, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
-    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
-
-def r_Chromagram____array____1(self_: Chromagram, dtype: DTypeLike | None) -> None:
-    reveal_type(self_.__array__(dtype))
-
-def r_Chromagram____dlpack_device____1() -> None:
-    reveal_type(Chromagram.__dlpack_device__())
-
-def r_Chromagram____dlpack____1(self_: Chromagram, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
-    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
-
-def r_IldSpectrogram__duration__1(self_: IldSpectrogram) -> None:
-    reveal_type(self_.duration())
-
-def r_IldSpectrogram__frequency_range__1(self_: IldSpectrogram) -> None:
-    reveal_type(self_.frequency_range())
-
-def r_IldSpectrogram__histogram__1(self_: IldSpectrogram, num_bins: Optional[int], db_range: Optional[tuple[float, float]], exponent: Optional[int], energy_weighted: bool, normalize: bool) -> None:
-    reveal_type(self_.histogram(num_bins, db_range, exponent, energy_weighted, normalize))
-
-def r_IldSpectrogram____array____1(self_: IldSpectrogram, dtype: DTypeLike | None) -> None:
-    reveal_type(self_.__array__(dtype))
-
-def r_IldSpectrogram____dlpack_device____1() -> None:
-    reveal_type(IldSpectrogram.__dlpack_device__())
-
-def r_IldSpectrogram____dlpack____1(self_: IldSpectrogram, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
-    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
-
-def r_IlrSpectrogram__duration__1(self_: IlrSpectrogram) -> None:
-    reveal_type(self_.duration())
-
-def r_IlrSpectrogram__frequency_range__1(self_: IlrSpectrogram) -> None:
-    reveal_type(self_.frequency_range())
-
-def r_IlrSpectrogram__histogram__1(self_: IlrSpectrogram, num_bins: Optional[int], ratio_range: Optional[tuple[float, float]], exponent: Optional[int], energy_weighted: bool, normalize: bool) -> None:
-    reveal_type(self_.histogram(num_bins, ratio_range, exponent, energy_weighted, normalize))
-
-def r_IlrSpectrogram____array____1(self_: IlrSpectrogram, dtype: DTypeLike | None) -> None:
-    reveal_type(self_.__array__(dtype))
-
-def r_IlrSpectrogram____dlpack_device____1() -> None:
-    reveal_type(IlrSpectrogram.__dlpack_device__())
-
-def r_IlrSpectrogram____dlpack____1(self_: IlrSpectrogram, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
-    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
-
-def r_IpdSpectrogram__duration__1(self_: IpdSpectrogram) -> None:
-    reveal_type(self_.duration())
-
-def r_IpdSpectrogram__frequency_range__1(self_: IpdSpectrogram) -> None:
-    reveal_type(self_.frequency_range())
-
-def r_IpdSpectrogram__histogram__1(self_: IpdSpectrogram, num_bins: Optional[int], phase_range: Optional[tuple[float, float]], energy_weighted: bool, normalize: bool) -> None:
-    reveal_type(self_.histogram(num_bins, phase_range, energy_weighted, normalize))
-
-def r_IpdSpectrogram____array____1(self_: IpdSpectrogram, dtype: DTypeLike | None) -> None:
-    reveal_type(self_.__array__(dtype))
-
-def r_IpdSpectrogram____dlpack_device____1() -> None:
-    reveal_type(IpdSpectrogram.__dlpack_device__())
-
-def r_IpdSpectrogram____dlpack____1(self_: IpdSpectrogram, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
-    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
-
-def r_ItdSpectrogram__duration__1(self_: ItdSpectrogram) -> None:
-    reveal_type(self_.duration())
-
-def r_ItdSpectrogram__frequency_range__1(self_: ItdSpectrogram) -> None:
-    reveal_type(self_.frequency_range())
-
-def r_ItdSpectrogram__histogram__1(self_: ItdSpectrogram, num_bins: Optional[int], delay_range: Optional[tuple[float, float]], energy_weighted: bool, normalize: bool) -> None:
-    reveal_type(self_.histogram(num_bins, delay_range, energy_weighted, normalize))
-
-def r_ItdSpectrogram____array____1(self_: ItdSpectrogram, dtype: DTypeLike | None) -> None:
-    reveal_type(self_.__array__(dtype))
-
-def r_ItdSpectrogram____dlpack_device____1() -> None:
-    reveal_type(ItdSpectrogram.__dlpack_device__())
-
-def r_ItdSpectrogram____dlpack____1(self_: ItdSpectrogram, *, stream: Optional[int], max_version: Optional[tuple[int, int]], dl_device: Optional[tuple[int, int]], copy: Optional[bool]) -> None:
-    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
