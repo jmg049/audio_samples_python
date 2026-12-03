@@ -59,6 +59,12 @@ date or when:
 The revealed types depend on the checker versions: install them with
 `pip install --group test --group typing`.
 
+`audio_samples/spectrograms.pyi` is not written here: it is the spectrograms package's own stub,
+copied by `python scripts/sync_spectrograms_stub.py` from `../spectrograms` (or
+`$SPECTROGRAMS_STUB`). Run it after updating the spectrograms dependency.
+`tests/test_spectrograms_stub.py` fails when the copy differs from that source, and runs
+`mypy.stubtest` on the whole package when mypy is installed.
+
 ## Building
 
 The bindings build against the crates.io releases of

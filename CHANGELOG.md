@@ -29,6 +29,11 @@ has the full detail.
 - The `audio-samples-plotting` Cargo feature, the `plotting` extra and the `audio_samples.plotting`
   attribute are removed. The attribute was always `None`: no build exposed a plotting module.
   Plotting with matplotlib stays in `audio_samples.mpl`.
+- `audio_samples.spectrograms.ChromaNorm` comes from the spectrograms crate.
+- The `audio_samples.spectrograms` stub is the spectrograms package's own stub, copied by
+  `scripts/sync_spectrograms_stub.py`. It gives `ChromaParams(norm=...)` its `ChromaNorm` type and
+  types the result classes. `tests/test_spectrograms_stub.py` checks the copy against its source
+  and runs `mypy.stubtest` on the whole package.
 
 ## [0.3.0] - 2026-11-26
 

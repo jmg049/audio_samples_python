@@ -510,12 +510,12 @@ class AudioFeatureError(AudioRuntimeError):
 class AudioSpectrogramError(AudioRuntimeError):
     """A spectrogram, mel, MFCC or CQT computation failed."""
 
+
 class AudioUnsupportedError(AudioRuntimeError, NotImplementedError):
     """The operation or option is not implemented for this input.
 
     Also a ``NotImplementedError``, which is itself a ``RuntimeError``.
     """
-
 
 
 class AudioIOError(AudioError, OSError):
@@ -558,8 +558,8 @@ __all__ = [
     "AudioRuntimeError",
     "AudioProcessingError",
     "AudioFeatureError",
-    "AudioUnsupportedError",
     "AudioSpectrogramError",
+    "AudioUnsupportedError",
     "AudioIOError",
     "AudioFileNotFoundError",
     "AudioFormatError",
@@ -902,11 +902,6 @@ mod audio_samples_python {
         // Re-export spectrograms module
         let spectrograms_mod = PyModule::new(py, "spectrograms")?;
         spectrograms::python::register_module(py, &spectrograms_mod)?;
-        // `ChromaParams(norm=...)` takes a ChromaNorm, which the spectrograms crate
-        // does not register; expose it so the norm can actually be chosen.
-        if !spectrograms_mod.hasattr("ChromaNorm")? {
-            spectrograms_mod.add_class::<spectrograms::python::PyChromaNorm>()?;
-        }
         m.add_submodule(&spectrograms_mod)?;
 
         // ExplainDoc is re-exported at top level.
