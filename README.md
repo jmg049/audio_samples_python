@@ -35,9 +35,9 @@ audio_samples
 |---|---|---|
 | [`audio_samples`](https://crates.io/crates/audio_samples) | `AudioSamples<T>`, core types, signal generation, DSP, analysis | You need in-memory audio representations or signal processing primitives |
 | [`audio_samples_io`](https://crates.io/crates/audio_samples_io) | Read and write WAV and FLAC files | You need to load or save audio files with minimal setup |
-| [`audio_samples_python`](https://crates.io/crates/audio_samples_python) | Python bindings via PyO3 and NumPy interop | You want to use the library from Python or integrate with Python workflows |
+| [`audio_samples_python`](https://pypi.org/project/audio_samples/) | Python bindings via PyO3 and NumPy interop | You want to use the library from Python or integrate with Python workflows |
 | [`audio_samples_streaming`](https://crates.io/crates/audio_samples_streaming) | Chunk-based streaming, real-time device I/O, async pipelines | You need real-time audio processing or streaming pipelines |
-| [`audio_samples_ml`](https://crates.io/crates/audio_samples_ml) | Speech-to-text (STT) and text-to-speech (TTS) integrations | You want to integrate transcription or synthesis into your audio pipeline |
+| [`audio_samples_ml`](https://github.com/jmg049/audio_samples_ml) | Speech-to-text (STT) and text-to-speech (TTS) integrations | You want to integrate transcription or synthesis into your audio pipeline |
 
 ## Why AudioSamples?
 
@@ -130,7 +130,7 @@ print(repr(audio))
 
 ## Coming from librosa
 
-**[Moving from librosa](docs/source/moving_from_librosa.rst)** is the guide if you are deciding whether to switch: measurements on both sides, a pipeline in both libraries, the differences that catch people out, recipes, and what is worse here. The API it describes is not on PyPI yet.
+**[Moving from librosa](docs/source/moving_from_librosa.rst)** is the guide if you are deciding whether to switch: measurements on both sides, a pipeline in both libraries, the differences that catch people out, recipes, and what is worse here.
 
 The `AudioSamples` methods and the `spectral`, `features`, `rhythm`, `effects` and `sequence` submodules reproduce librosa 1.0 with its keyword names, tested against librosa's own output. The audio carries its sample rate, and methods return `(channels, F, T)` arrays (index `[0]` for librosa's mono shape). Outputs are float32 for uint8, int16, int24 and float32 audio and float64 for int32 and float64 audio. A few defaults differ from librosa's where librosa's default changes the data (an 80 dB floor in `power_to_db`, tuning estimation, beat trimming, unseeded Griffin-Lim), and the free functions require `sr`; pass librosa's value to reproduce a librosa call:
 
@@ -156,14 +156,14 @@ are computed by the library.
 
 ## Performance Benchmarks
 
-The I/O layer is also written in Rust: a streaming WAV header parser feeds a single `read_exact` call directly into a NumPy-owned buffer — matching the speed of `np.fromfile`. Writes use a Fortran-layout fast path (F-order interleaved arrays write in one `write_all` call) and a tiled streaming interleave for C-order arrays, eliminating all intermediate allocations.
+The I/O layer is also written in Rust: a streaming WAV header parser feeds a single `read_exact` call directly into a NumPy-owned buffer, matching the speed of `np.fromfile`. Writes use a Fortran-layout fast path (F-order interleaved arrays write in one `write_all` call) and a tiled streaming interleave for C-order arrays, eliminating all intermediate allocations.
 
 Benchmarked against 80 configurations (4 sample rates × 2 dtypes × 5 durations × 2 channel counts) with 100 iterations each, warmed up over 20 runs:
 
 - **Load**: faster than scipy in 80/80 configurations, faster than librosa in 78/80
 - **Save**: faster than scipy in 73/80 configurations, faster than librosa in 80/80
 
-### Load times — 44,100 Hz (ms, lower is better)
+### Load times, 44,100 Hz (ms, lower is better)
 
 | Config | audio_samples | scipy | librosa | wave |
 |---|---|---|---|---|
@@ -180,7 +180,7 @@ Benchmarked against 80 configurations (4 sample rates × 2 dtypes × 5 durations
 | f32, stereo, 30s | **0.436** | 0.530 | 0.435 | — |
 | f32, stereo, 60s | **1.696** | 1.955 | 1.703 | — |
 
-### Save times — 44,100 Hz (ms, lower is better)
+### Save times, 44,100 Hz (ms, lower is better)
 
 | Config | audio_samples | scipy | librosa | wave |
 |---|---|---|---|---|

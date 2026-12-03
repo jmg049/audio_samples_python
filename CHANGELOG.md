@@ -21,7 +21,7 @@ has the full detail.
   `effects.pitch_shift`, and `display.SvaraFormatter` and `display.cmap`. The tests compare
   against librosa 1.0.1.
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-11-26
 
 Built on audio_samples 3.0, audio_samples_io 0.4 and spectrograms 2.2.1. spectrograms 2.2
 fixes the Kaiser window for β > 3.75, spaces gammatone and ERB filters on the ERB-number scale and
@@ -479,6 +479,7 @@ a CQT whose `f_min` is at or above Nyquist raises an error. Those outputs change
   cover generation, IO, processing, spectral analysis and statistics, with a
   DTMF example.
 
+[Unreleased]: https://github.com/jmg049/audio_samples_python/compare/v0.3.0...HEAD
 [0.3.0]: https://pypi.org/project/audio_samples/0.3.0/
 [0.2.4]: https://pypi.org/project/audio_samples/0.2.4/
 [0.2.3]: https://github.com/jmg049/audio_samples_python/releases/tag/v0.2.3

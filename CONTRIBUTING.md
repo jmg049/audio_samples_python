@@ -11,7 +11,7 @@ welcome. For pull requests, please consider:
 
 ## Development setup
 
-With this repository, `audio_samples` and `audio_samples_io` checked out side by side:
+With this repository checked out (and `audio_samples` next to it for the test fixtures, see below):
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -62,9 +62,10 @@ The revealed types depend on the checker versions: install them with
 ## Building
 
 The bindings build against the crates.io releases of
-[`audio_samples`](https://github.com/jmg049/audio_samples) and
-[`audio_samples_io`](https://github.com/jmg049/audio_samples_io). To build
-against local changes to either, add a `[patch.crates-io]` table to `Cargo.toml`
+[`audio_samples`](https://github.com/jmg049/audio_samples),
+[`audio_samples_io`](https://github.com/jmg049/audio_samples_io) and
+[`spectrograms`](https://github.com/jmg049/Spectrograms). To build
+against local changes to any of them, add a `[patch.crates-io]` table to `Cargo.toml`
 pointing at your checkouts, and leave it out of commits.
 
 The tests read the golden fixtures of `audio_samples` from a checkout of it next
