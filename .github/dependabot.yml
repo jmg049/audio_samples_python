@@ -9,6 +9,33 @@ updates:
     groups:
       cargo-minor-and-patch:
         update-types: ["minor", "patch"]
+    # Crates whose types cross the API of a sibling project (audio_samples,
+    # audio_samples_io, spectrograms, i24) or of PyO3. A breaking release of one
+    # of them has to be taken by every project at once, so it is done by hand.
+    # For a 0.x crate a minor release is breaking.
+    ignore:
+      - dependency-name: "audio_samples"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "spectrograms"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "i24"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "miette"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "audio_samples_io"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "ndarray"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "non-empty-slice"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "num-complex"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "pyo3"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "pyo3-build-config"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "numpy"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: "pip"
     directories:
       - "/"
