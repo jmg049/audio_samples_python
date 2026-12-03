@@ -893,8 +893,12 @@ def onset_strength(
         if y is None:
             raise ValueError("y: give y or S")
         if feature is None:
-            audio = _from_rows(np.asarray(y), int(sr))
+            y = np.asarray(y)
+            audio = _from_rows(y, int(sr))
             power = np.abs(audio.melspectrogram(n_fft=n_fft, hop_length=hop_length, **kwargs))
+            if y.ndim == 1:
+                # Mono audio gives (1, n_mels, frames); a 2-D spectrogram gives a 1-D envelope.
+                power = power[0]
         else:
             power = np.abs(feature(y=y, sr=sr, n_fft=n_fft, hop_length=hop_length, **kwargs))
         S = _aus.spectral.power_to_db(power, top_db=top_db)

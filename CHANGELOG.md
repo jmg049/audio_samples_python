@@ -52,6 +52,8 @@ has the full detail.
   and returns its result class (such as `ItdSpectrogram`). The results equal the `spectrograms`
   functions called on the two channels. Audio without exactly two channels raises
   `AudioLayoutError`, and params at another sample rate raise `AudioParameterError`.
+- `forms.onset_strength(y=...)` with 1-D samples returns a 1-D envelope `(frames,)`, as librosa
+  does. It returned `(1, frames)`.
 - **Generators reject bad arguments with `AudioParameterError`** (a `ValueError`): a NaN or
   infinite frequency, amplitude, modulation index or step; a duration that is not finite and
   positive, or that needs more memory than one allocation can hold; a sample rate of 0; a

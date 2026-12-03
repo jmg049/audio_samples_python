@@ -244,7 +244,11 @@ def test_onset_strength_top_db_matches_librosa(top_db):
     _close(a.onset_strength(top_db=top_db)[0], ref, 1e-6)
     ref_multi = librosa.onset.onset_strength_multi(y=y, sr=SR, channels=[0, 32, 128], top_db=top_db)
     _close(a.onset_strength_multi(channels=[0, 32, 128], top_db=top_db)[0], ref_multi, 1e-6)
-    _close(np.squeeze(aus.forms.onset_strength(y=y, sr=SR, top_db=top_db)), ref, 1e-6)
+    # 1-D samples give a 1-D envelope, as in librosa.
+    _close(aus.forms.onset_strength(y=y, sr=SR, top_db=top_db), ref, 1e-6)
+    stereo = np.stack([y, 0.5 * y])
+    _close(aus.forms.onset_strength(y=stereo, sr=SR, top_db=top_db),
+           librosa.onset.onset_strength(y=stereo, sr=SR, top_db=top_db), 1e-6)
 
 
 def test_onset_strength_top_db_rejects_negative():
