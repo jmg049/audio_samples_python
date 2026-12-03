@@ -11,9 +11,10 @@ import numpy as np
 
 from typing import final
 from typing_extensions import Self
-from typing import ClassVar, Optional, Sequence
+from typing import Any, ClassVar, Optional, Sequence, TypeVar
 import numpy
 import numpy.typing
+from audio_samples import AudioSamples
 from audio_samples.spectrograms import CqtParams, StftParams, WindowType as WindowType
 from audio_samples.explain import ExplainDoc
 from audio_samples.types import (
@@ -40,6 +41,7 @@ from audio_samples.types import (
     LimiterConfig as LimiterConfig,
     Mode as Mode,
     MonoConversionMethod as MonoConversionMethod,
+    MultiChannelSosFilter as MultiChannelSosFilter,
     NoiseColor as NoiseColor,
     NormalizationMethod as NormalizationMethod,
     OnsetDetectionConfig as OnsetDetectionConfig,
@@ -65,6 +67,7 @@ from audio_samples.types import (
     VadChannelPolicy as VadChannelPolicy,
     VadConfig as VadConfig,
     VadMethod as VadMethod,
+    _S as _S,
 )
 
 _T = TypeVar("_T", bound=np.generic)
@@ -863,3 +866,27 @@ def r_SosFilter__reset__1(self_: SosFilter) -> None:
 
 def r_SosFilter__frequency_response__1(self_: SosFilter, frequencies: numpy.typing.NDArray[numpy.float64]) -> None:
     reveal_type(self_.frequency_response(frequencies))
+
+def r_MultiChannelSosFilter__from_design__1(design: IirFilterDesign, sample_rate: float, channels: int) -> None:
+    reveal_type(MultiChannelSosFilter.from_design(design, sample_rate, channels))
+
+def r_MultiChannelSosFilter__from_sos_filter__1(filter: SosFilter, channels: int) -> None:
+    reveal_type(MultiChannelSosFilter.from_sos_filter(filter, channels))
+
+def r_MultiChannelSosFilter__channels__1(self_: MultiChannelSosFilter) -> None:
+    reveal_type(self_.channels)
+
+def r_MultiChannelSosFilter__sample_rate__1(self_: MultiChannelSosFilter) -> None:
+    reveal_type(self_.sample_rate)
+
+def r_MultiChannelSosFilter__reset__1(self_: MultiChannelSosFilter) -> None:
+    reveal_type(self_.reset())
+
+def r_MultiChannelSosFilter__process_in_place__1(self_: MultiChannelSosFilter, chunk: AudioSamples[Any]) -> None:
+    reveal_type(self_.process_in_place(chunk))
+
+def r_MultiChannelSosFilter__process__1(self_: MultiChannelSosFilter, chunk: AudioSamples[_S]) -> None:
+    reveal_type(self_.process(chunk))
+
+def r_MultiChannelSosFilter____repr____1(self_: MultiChannelSosFilter) -> None:
+    reveal_type(self_.__repr__())

@@ -8,7 +8,7 @@ from _typeshed import Incomplete
 from collections.abc import Sequence
 from typing import Any, Final, final
 
-__all__ = ["AdaptiveThresholdConfig", "AdaptiveThresholdMethod", "BeatTrackingConfig", "BeatTrackingData", "ChannelReduction", "ComplexOnsetConfig", "CompressorConfig", "DynamicRangeMethod", "EnvelopeFollower", "EqBand", "EqBandType", "ExpanderConfig", "FadeCurve", "FilterResponse", "GateConfig", "HpssConfig", "IirFilterDesign", "IirFilterType", "Key", "KneeType", "LimiterConfig", "Mode", "MonoConversionMethod", "NoiseColor", "NormalizationMethod", "OnsetDetectionConfig", "PadSide", "ParametricEq", "PeakPickingConfig", "PerturbationConfig", "PerturbationMethod", "PitchClass", "PitchContour", "PitchDetectionMethod", "PitchFrame", "Psd", "ResamplingQuality", "SampleType", "SideChainConfig", "SosFilter", "SpectralFluxConfig", "SpectralFluxMethod", "SpectrogramScale", "StereoConversionMethod", "ThreeBandEqConfig", "VadChannelPolicy", "VadConfig", "VadMethod", "WindowType"]
+__all__ = ["AdaptiveThresholdConfig", "AdaptiveThresholdMethod", "BeatTrackingConfig", "BeatTrackingData", "ChannelReduction", "ComplexOnsetConfig", "CompressorConfig", "DynamicRangeMethod", "EnvelopeFollower", "EqBand", "EqBandType", "ExpanderConfig", "FadeCurve", "FilterResponse", "GateConfig", "HpssConfig", "IirFilterDesign", "IirFilterType", "Key", "KneeType", "LimiterConfig", "Mode", "MonoConversionMethod", "MultiChannelSosFilter", "NoiseColor", "NormalizationMethod", "OnsetDetectionConfig", "PadSide", "ParametricEq", "PeakPickingConfig", "PerturbationConfig", "PerturbationMethod", "PitchClass", "PitchContour", "PitchDetectionMethod", "PitchFrame", "Psd", "ResamplingQuality", "SampleType", "SideChainConfig", "SosFilter", "SpectralFluxConfig", "SpectralFluxMethod", "SpectrogramScale", "StereoConversionMethod", "ThreeBandEqConfig", "VadChannelPolicy", "VadConfig", "VadMethod", "WindowType"]
 
 @final
 class AdaptiveThresholdConfig:
@@ -2038,6 +2038,113 @@ class MonoConversionMethod:
         weights : list[float]
             Per-channel weights. The length should match the number of input
             channels.
+        """
+
+@final
+class MultiChannelSosFilter:
+    """
+    Streaming IIR filter for multi-channel audio, one filter state per channel.
+
+    Filter a stream of :class:`AudioSamples` chunks one after another: each
+    channel keeps its own filter state between chunks, so the joined output equals
+    ``apply_iir_filter`` on the whole signal, bit for bit. Works in place in
+    every sample type.
+
+    The filter has a fixed channel count and sample rate. A chunk with another
+    channel count or sample rate raises an error.
+
+    Examples:
+
+        >>> import numpy as np, audio_samples as aus
+        >>> design = aus.IirFilterDesign.butterworth_lowpass(4, 1000.0)
+        >>> f = aus.types.MultiChannelSosFilter.from_design(design, 16000.0, 2)
+        >>> whole = np.ones((2, 1024), dtype=np.float32)
+        >>> a = aus.AudioSamples.new_multi(whole[:, :512].copy(), 16000)
+        >>> b = aus.AudioSamples.new_multi(whole[:, 512:].copy(), 16000)
+        >>> f.process_in_place(a); f.process_in_place(b)
+        >>> f.channels
+        2
+    """
+    def __repr__(self, /) -> str: ...
+    @property
+    def channels(self, /) -> int:
+        """
+        The channel count the filter accepts.
+        """
+    @staticmethod
+    def from_design(design: "IirFilterDesign", sample_rate: "float", channels: "int") -> MultiChannelSosFilter:
+        """
+        Build a filter from a design, for audio with ``channels`` channels.
+
+        Args:
+
+            design (IirFilterDesign): Filter specification.
+            sample_rate (float): Sample rate of the audio in hertz.
+            channels (int): Channel count of the audio.
+
+        Raises:
+
+            AudioError: If the design is invalid at this sample rate.
+            ValueError: If ``channels`` is 0.
+        """
+    @staticmethod
+    def from_sos_filter(filter: "SosFilter", channels: "int") -> MultiChannelSosFilter:
+        """
+        Build a filter with the coefficients and sample rate of a :class:`SosFilter`.
+
+        The new filter starts from silence; the state of ``filter`` is not copied.
+
+        Args:
+
+            filter (SosFilter): The single-channel filter to copy.
+            channels (int): Channel count of the audio.
+
+        Raises:
+
+            ValueError: If ``channels`` is 0.
+        """
+    def process(self, /, chunk: "AudioSamples") -> "AudioSamples":
+        """
+        Filter the next chunk and return the result as new audio, continuing from
+        the previous chunk. ``chunk`` is not modified.
+
+        Args:
+
+            chunk (AudioSamples): The next chunk of the stream.
+
+        Returns:
+
+            AudioSamples: The filtered chunk, in the chunk's sample type.
+
+        Raises:
+
+            AudioLayoutError: If the chunk has another channel count.
+            AudioParameterError: If the chunk has another sample rate.
+        """
+    def process_in_place(self, /, chunk: "AudioSamples") -> None:
+        """
+        Filter the next chunk in place, continuing from the previous chunk.
+
+        Modifies ``chunk`` and returns ``None``. If the chunk was made from a NumPy
+        array, that array is modified too.
+
+        Args:
+
+            chunk (AudioSamples): The next chunk of the stream.
+
+        Raises:
+
+            AudioLayoutError: If the chunk has another channel count.
+            AudioParameterError: If the chunk has another sample rate.
+        """
+    def reset(self, /) -> None:
+        """
+        Start again from silence, for example at the start of a new stream.
+        """
+    @property
+    def sample_rate(self, /) -> float:
+        """
+        The sample rate the filter was built for, in hertz.
         """
 
 @final

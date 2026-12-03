@@ -76,6 +76,7 @@ from audio_samples.types import (
     PitchContour,
     PitchFrame,
     SosFilter,
+    MultiChannelSosFilter,
 )
 
 # Runtime top-level re-exports of audio_samples.types and audio_samples.io

@@ -39,6 +39,12 @@ has the full detail.
   its own sample type (1-D for mono, `[channels, samples]` otherwise). `AudioSamples.from_dlpack(x,
   sample_rate)` makes audio that shares a tensor's memory. A tensor of a type that is not a sample
   type is refused, and 24-bit audio, which has no DLPack type, raises `BufferError`.
+- **`types.MultiChannelSosFilter`** filters multi-channel audio chunk by chunk, with one filter
+  state per channel, so the joined chunks equal `apply_iir_filter` on the whole signal, bit for
+  bit. `process_in_place` changes a chunk and `process` returns new audio, in every sample type.
+  Build it with `from_design(design, sample_rate, channels)` or `from_sos_filter(filter,
+  channels)`; `reset` starts again from silence. A chunk with another channel count raises
+  `AudioLayoutError`, and one at another sample rate `AudioParameterError`.
 
 ## [0.3.0] - 2026-11-26
 

@@ -29,7 +29,7 @@ use pyo3::types::PyType;
 use spectrograms::python::{PyCqtParams, PyStftParams};
 use spectrograms::{StftParams, WindowType};
 
-use crate::operations::iir_filtering::PySosFilter;
+use crate::operations::iir_filtering::{PyMultiChannelSosFilter, PySosFilter};
 use crate::{
     audio_err_to_py, impl_py_default_static, impl_py_repr, impl_py_wrapper_core,
     impl_py_wrapper_fromstr, nzu_or_err,
@@ -46,12 +46,12 @@ pub mod py_module {
         PyDynamicRangeMethod, PyEnvelopeFollower, PyEqBand, PyEqBandType, PyExpanderConfig,
         PyFadeCurve, PyFilterResponse, PyGateConfig, PyHpssConfig, PyIirFilterDesign,
         PyIirFilterType, PyKey, PyKneeType, PyLimiterConfig, PyMode, PyMonoConversionMethod,
-        PyNoiseColor, PyNormalizationMethod, PyOnsetDetectionConfig, PyPadSide, PyParametricEq,
-        PyPeakPickingConfig, PyPerturbationConfig, PyPerturbationMethod, PyPitchClass,
-        PyPitchContour, PyPitchDetectionMethod, PyPitchFrame, PyPsd, PyResamplingQuality,
-        PySampleType, PySideChainConfig, PySosFilter, PySpectralFluxConfig, PySpectralFluxMethod,
-        PySpectrogramScale, PyStereoConversionMethod, PyThreeBandEqConfig, PyVadChannelPolicy,
-        PyVadConfig, PyVadMethod,
+        PyMultiChannelSosFilter, PyNoiseColor, PyNormalizationMethod, PyOnsetDetectionConfig,
+        PyPadSide, PyParametricEq, PyPeakPickingConfig, PyPerturbationConfig, PyPerturbationMethod,
+        PyPitchClass, PyPitchContour, PyPitchDetectionMethod, PyPitchFrame, PyPsd,
+        PyResamplingQuality, PySampleType, PySideChainConfig, PySosFilter, PySpectralFluxConfig,
+        PySpectralFluxMethod, PySpectrogramScale, PyStereoConversionMethod, PyThreeBandEqConfig,
+        PyVadChannelPolicy, PyVadConfig, PyVadMethod,
     };
     /// The spectrograms window class, the one every window argument accepts.
     #[pymodule_export]

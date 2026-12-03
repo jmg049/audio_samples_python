@@ -341,3 +341,84 @@ class TestSafety:
         audio = aus.AudioSamples.new_mono(noise.copy(), FS)
         with pytest.warns(DeprecationWarning):
             audio.frequency_response([100.0, 1000.0])
+
+
+# MultiChannelSosFilter --------------------------------------------------------
+
+
+def _chunked(filt, whole: np.ndarray, sr: int, sizes: list[int], in_place: bool) -> np.ndarray:
+    out, start = [], 0
+    for size in sizes:
+        chunk = aus.AudioSamples.new_multi(whole[:, start : start + size].copy(), sr)
+        if in_place:
+            filt.process_in_place(chunk)
+            out.append(chunk.to_numpy())
+        else:
+            out.append(filt.process(chunk).to_numpy())
+        start += size
+    return np.concatenate(out, axis=1)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64, np.int16, np.int32, np.uint8])
+@pytest.mark.parametrize("in_place", [True, False])
+def test_multichannel_sos_filter_chunks_equal_whole_signal(dtype, in_place):
+    sr = 16000
+    rng = np.random.default_rng(3)
+    if np.issubdtype(dtype, np.floating):
+        whole = rng.uniform(-0.5, 0.5, (2, 4000)).astype(dtype)
+    else:
+        info = np.iinfo(dtype)
+        whole = rng.integers(info.min // 2, info.max // 2, (2, 4000)).astype(dtype)
+    design = aus.IirFilterDesign.butterworth_lowpass(4, 1000.0)
+    reference = aus.AudioSamples.new_multi(whole.copy(), sr)
+    reference.apply_iir_filter(design)
+
+    filt = aus.types.MultiChannelSosFilter.from_design(design, float(sr), 2)
+    got = _chunked(filt, whole, sr, [3, 509, 1000, 2488], in_place)
+    assert got.dtype == dtype
+    np.testing.assert_array_equal(got, reference.to_numpy())
+
+
+def test_multichannel_sos_filter_reset_starts_from_silence():
+    sr = 8000
+    whole = np.ones((3, 600), dtype=np.float64)
+    design = aus.IirFilterDesign.butterworth_highpass(2, 200.0)
+    filt = aus.types.MultiChannelSosFilter.from_design(design, float(sr), 3)
+    first = _chunked(filt, whole, sr, [300, 300], in_place=False)
+    filt.reset()
+    second = _chunked(filt, whole, sr, [600], in_place=False)
+    np.testing.assert_array_equal(first, second)
+
+
+def test_multichannel_sos_filter_from_sos_filter():
+    sr = 16000
+    design = aus.IirFilterDesign.butterworth_lowpass(4, 2000.0)
+    single = aus.types.SosFilter.from_design(design, float(sr))
+    filt = aus.types.MultiChannelSosFilter.from_sos_filter(single, 2)
+    assert filt.channels == 2 and filt.sample_rate == float(sr)
+    whole = np.random.default_rng(5).uniform(-1, 1, (2, 1000))
+    reference = aus.AudioSamples.new_multi(whole.copy(), sr)
+    reference.apply_iir_filter(design)
+    np.testing.assert_array_equal(_chunked(filt, whole, sr, [400, 600], in_place=True), reference.to_numpy())
+
+
+def test_multichannel_sos_filter_process_leaves_input_alone():
+    sr = 16000
+    data = np.ones((2, 64), dtype=np.float32)
+    filt = aus.types.MultiChannelSosFilter.from_design(aus.IirFilterDesign.butterworth_lowpass(2, 1000.0), float(sr), 2)
+    chunk = aus.AudioSamples.new_multi(data, sr)
+    filt.process(chunk)
+    np.testing.assert_array_equal(data, np.ones((2, 64), dtype=np.float32))
+
+
+def test_multichannel_sos_filter_refuses_other_channel_counts_and_rates():
+    design = aus.IirFilterDesign.butterworth_lowpass(2, 1000.0)
+    filt = aus.types.MultiChannelSosFilter.from_design(design, 16000.0, 2)
+    mono = aus.AudioSamples.new_mono(np.ones(64, dtype=np.float32), 16000)
+    with pytest.raises(aus.AudioLayoutError):
+        filt.process_in_place(mono)
+    other_rate = aus.AudioSamples.new_multi(np.ones((2, 64), dtype=np.float32), 22050)
+    with pytest.raises(aus.AudioParameterError, match="22050"):
+        filt.process(other_rate)
+    with pytest.raises(ValueError, match="channels"):
+        aus.types.MultiChannelSosFilter.from_design(design, 16000.0, 0)

@@ -1,11 +1,14 @@
 from __future__ import annotations
 from typing import final
 from typing_extensions import Self
-from typing import ClassVar, Optional, Sequence
+from typing import Any, ClassVar, Optional, Sequence, TypeVar
 import numpy
 import numpy.typing
+from audio_samples import AudioSamples
 from audio_samples.spectrograms import CqtParams, StftParams, WindowType as WindowType
 from audio_samples.explain import ExplainDoc
+
+_S = TypeVar("_S", bound=numpy.generic)
 
 @final
 class SampleType:
@@ -3101,6 +3104,59 @@ class SosFilter:
         """
         ...
 
+@final
+class MultiChannelSosFilter:
+    """
+    Streaming IIR filter for multi-channel audio, one filter state per channel.
+
+    Filter a stream of ``AudioSamples`` chunks one after another: each channel
+    keeps its own filter state between chunks, so the joined output equals
+    ``apply_iir_filter`` on the whole signal, bit for bit. Works in place in
+    every sample type.
+
+    The filter has a fixed channel count and sample rate. A chunk with another
+    channel count or sample rate raises an error.
+    """
+
+    @staticmethod
+    def from_design(design: IirFilterDesign, sample_rate: float, channels: int) -> MultiChannelSosFilter:
+        """Build a filter from a design, for audio with ``channels`` channels."""
+        ...
+
+    @staticmethod
+    def from_sos_filter(filter: SosFilter, channels: int) -> MultiChannelSosFilter:
+        """Build a filter with the coefficients and sample rate of a ``SosFilter``,
+        starting from silence."""
+        ...
+
+    @property
+    def channels(self) -> int:
+        """The channel count the filter accepts."""
+        ...
+
+    @property
+    def sample_rate(self) -> float:
+        """The sample rate the filter was built for, in hertz."""
+        ...
+
+    def reset(self) -> None:
+        """Start again from silence, for example at the start of a new stream."""
+        ...
+
+    def process_in_place(self, chunk: AudioSamples[Any]) -> None:
+        """Filter the next chunk in place, continuing from the previous chunk.
+
+        Raises ``AudioLayoutError`` for another channel count and
+        ``AudioParameterError`` for another sample rate."""
+        ...
+
+    def process(self, chunk: AudioSamples[_S]) -> AudioSamples[_S]:
+        """Filter the next chunk and return new audio in the chunk's sample type,
+        continuing from the previous chunk. ``chunk`` is not modified."""
+        ...
+
+    def __repr__(self) -> str: ...
+
 __all__ = [
     "AdaptiveThresholdConfig",
     "AdaptiveThresholdMethod",
@@ -3142,6 +3198,7 @@ __all__ = [
     "SampleType",
     "SideChainConfig",
     "SosFilter",
+    "MultiChannelSosFilter",
     "SpectralFluxConfig",
     "SpectralFluxMethod",
     "SpectrogramScale",

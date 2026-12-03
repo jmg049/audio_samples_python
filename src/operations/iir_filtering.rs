@@ -1,14 +1,17 @@
-use audio_samples::operations::iir_filtering::SosFilter;
+use std::num::NonZeroU32;
+
+use audio_samples::operations::iir_filtering::{MultiChannelSosFilter, SosFilter};
 use audio_samples::{
     AudioIirFiltering,
     operations::types::{FilterResponse, IirFilterDesign},
 };
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyArrayMethods};
 use pyo3::exceptions::PyValueError;
-use pyo3::{Bound, PyAny, PyErr, PyResult, Python, pyclass, pymethods};
+use pyo3::{Bound, PyAny, PyErr, PyRefMut, PyResult, Python, pyclass, pymethods};
 
 use crate::{
-    PyAudioSamples, audio_err_to_py, dispatch_with_view_mut, nzu_or_err,
+    PyAudioSamples, audio_err_to_py, dispatch_with_view, dispatch_with_view_mut, make_audio_err,
+    nzu_or_err,
     types::{PyIirFilterDesign, filter_response_arg},
 };
 
@@ -1149,6 +1152,188 @@ impl PySosFilter {
         let (mag, phase) = self.inner.frequency_response(&freqs, self.sample_rate);
         Ok((mag.into_pyarray(py), phase.into_pyarray(py)))
     }
+}
+
+/// Streaming IIR filter for multi-channel audio, one filter state per channel.
+///
+/// Filter a stream of :class:`AudioSamples` chunks one after another: each
+/// channel keeps its own filter state between chunks, so the joined output equals
+/// ``apply_iir_filter`` on the whole signal, bit for bit. Works in place in
+/// every sample type.
+///
+/// The filter has a fixed channel count and sample rate. A chunk with another
+/// channel count or sample rate raises an error.
+///
+/// Examples:
+///
+///     >>> import numpy as np, audio_samples as aus
+///     >>> design = aus.IirFilterDesign.butterworth_lowpass(4, 1000.0)
+///     >>> f = aus.types.MultiChannelSosFilter.from_design(design, 16000.0, 2)
+///     >>> whole = np.ones((2, 1024), dtype=np.float32)
+///     >>> a = aus.AudioSamples.new_multi(whole[:, :512].copy(), 16000)
+///     >>> b = aus.AudioSamples.new_multi(whole[:, 512:].copy(), 16000)
+///     >>> f.process_in_place(a); f.process_in_place(b)
+///     >>> f.channels
+///     2
+#[pyclass(name = "MultiChannelSosFilter", module = "audio_samples.types")]
+pub struct PyMultiChannelSosFilter {
+    inner: MultiChannelSosFilter,
+    sample_rate: f64,
+}
+
+impl PyMultiChannelSosFilter {
+    /// Refuse a chunk at another sample rate than the one the filter was built for.
+    fn check_rate(&self, py: Python<'_>, audio: &PyAudioSamples) -> PyResult<()> {
+        let rate = f64::from(audio.sample_rate(py).get());
+        if rate.to_bits() == self.sample_rate.to_bits() {
+            return Ok(());
+        }
+        Err(make_audio_err(
+            "AudioParameterError",
+            format!(
+                "the chunk is at {rate} Hz but the filter was built for {} Hz; build a \
+                 filter for this rate",
+                self.sample_rate
+            ),
+            None,
+            None,
+            PyValueError::new_err,
+        ))
+    }
+}
+
+#[pymethods]
+impl PyMultiChannelSosFilter {
+    /// Build a filter from a design, for audio with ``channels`` channels.
+    ///
+    /// Args:
+    ///
+    ///     design (IirFilterDesign): Filter specification.
+    ///     sample_rate (float): Sample rate of the audio in hertz.
+    ///     channels (int): Channel count of the audio.
+    ///
+    /// Raises:
+    ///
+    ///     AudioError: If the design is invalid at this sample rate.
+    ///     ValueError: If ``channels`` is 0.
+    #[staticmethod]
+    #[pyo3(signature = (design: "IirFilterDesign", sample_rate: "float", channels: "int"))]
+    fn from_design(design: &PyIirFilterDesign, sample_rate: f64, channels: u32) -> PyResult<Self> {
+        let rs_design: &IirFilterDesign = design;
+        let inner =
+            MultiChannelSosFilter::from_design(rs_design, sample_rate, channel_count(channels)?)
+                .map_err(audio_err_to_py)?;
+        Ok(Self { inner, sample_rate })
+    }
+
+    /// Build a filter with the coefficients and sample rate of a :class:`SosFilter`.
+    ///
+    /// The new filter starts from silence; the state of ``filter`` is not copied.
+    ///
+    /// Args:
+    ///
+    ///     filter (SosFilter): The single-channel filter to copy.
+    ///     channels (int): Channel count of the audio.
+    ///
+    /// Raises:
+    ///
+    ///     ValueError: If ``channels`` is 0.
+    #[staticmethod]
+    #[pyo3(signature = (filter: "SosFilter", channels: "int"))]
+    fn from_sos_filter(filter: &PySosFilter, channels: u32) -> PyResult<Self> {
+        let inner = MultiChannelSosFilter::from_sos_filter(&filter.inner, channel_count(channels)?)
+            .map_err(audio_err_to_py)?;
+        Ok(Self {
+            inner,
+            sample_rate: filter.sample_rate,
+        })
+    }
+
+    /// The channel count the filter accepts.
+    #[getter]
+    const fn channels(&self) -> u32 {
+        self.inner.channels().get()
+    }
+
+    /// The sample rate the filter was built for, in hertz.
+    #[getter]
+    const fn sample_rate(&self) -> f64 {
+        self.sample_rate
+    }
+
+    /// Start again from silence, for example at the start of a new stream.
+    #[pyo3(signature = ())]
+    fn reset(&mut self) {
+        self.inner.reset();
+    }
+
+    /// Filter the next chunk in place, continuing from the previous chunk.
+    ///
+    /// Modifies ``chunk`` and returns ``None``. If the chunk was made from a NumPy
+    /// array, that array is modified too.
+    ///
+    /// Args:
+    ///
+    ///     chunk (AudioSamples): The next chunk of the stream.
+    ///
+    /// Raises:
+    ///
+    ///     AudioLayoutError: If the chunk has another channel count.
+    ///     AudioParameterError: If the chunk has another sample rate.
+    #[pyo3(signature = (chunk: "AudioSamples"))]
+    fn process_in_place(
+        &mut self,
+        py: Python<'_>,
+        mut chunk: PyRefMut<'_, PyAudioSamples>,
+    ) -> PyResult<()> {
+        self.check_rate(py, &chunk)?;
+        let filter = &mut self.inner;
+        dispatch_with_view_mut!(&mut *chunk, py, |mut audio| filter
+            .process_in_place(&mut audio)
+            .map_err(audio_err_to_py))
+    }
+
+    /// Filter the next chunk and return the result as new audio, continuing from
+    /// the previous chunk. ``chunk`` is not modified.
+    ///
+    /// Args:
+    ///
+    ///     chunk (AudioSamples): The next chunk of the stream.
+    ///
+    /// Returns:
+    ///
+    ///     AudioSamples: The filtered chunk, in the chunk's sample type.
+    ///
+    /// Raises:
+    ///
+    ///     AudioLayoutError: If the chunk has another channel count.
+    ///     AudioParameterError: If the chunk has another sample rate.
+    #[pyo3(signature = (chunk: "AudioSamples") -> "AudioSamples")]
+    fn process(
+        &mut self,
+        py: Python<'_>,
+        chunk: &Bound<'_, PyAudioSamples>,
+    ) -> PyResult<PyAudioSamples> {
+        let chunk = chunk.borrow();
+        self.check_rate(py, &chunk)?;
+        let filter = &mut self.inner;
+        dispatch_with_view!(*chunk, py, |audio| filter
+            .process(&audio)
+            .map(PyAudioSamples::from_audio_samples)
+            .map_err(audio_err_to_py))
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "MultiChannelSosFilter(channels={}, sample_rate={})",
+            self.inner.channels(),
+            self.sample_rate
+        )
+    }
+}
+
+fn channel_count(channels: u32) -> PyResult<NonZeroU32> {
+    NonZeroU32::new(channels).ok_or_else(|| PyValueError::new_err("channels must be at least 1"))
 }
 
 /// Filter a 1-D float64 numpy array in place with `filter`, handling
