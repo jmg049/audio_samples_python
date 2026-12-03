@@ -19,7 +19,7 @@ import numpy as np
 from numpy.typing import NDArray, DTypeLike
 import numpy.typing as npt
 from audio_samples.spectrograms import ChromaParams as ChromaParams, CqtParams as CqtParams, LogParams as LogParams, MelParams as MelParams, MelNorm as MelNorm, MfccParams as MfccParams, SpectrogramParams as SpectrogramParams, StftParams as StftParams, StftResult as StftResult, ErbParams as ErbParams, WindowType as WindowType
-from audio_samples.exceptions import AudioError as AudioError, AudioParameterError as AudioParameterError, AudioLayoutError as AudioLayoutError, AudioConversionError as AudioConversionError, AudioRuntimeError as AudioRuntimeError, AudioProcessingError as AudioProcessingError, AudioFeatureError as AudioFeatureError, AudioSpectrogramError as AudioSpectrogramError, AudioIOError as AudioIOError, AudioFileNotFoundError as AudioFileNotFoundError, AudioFormatError as AudioFormatError, AudioDecodeError as AudioDecodeError
+from audio_samples.exceptions import AudioError as AudioError, AudioParameterError as AudioParameterError, AudioLayoutError as AudioLayoutError, AudioConversionError as AudioConversionError, AudioRuntimeError as AudioRuntimeError, AudioProcessingError as AudioProcessingError, AudioFeatureError as AudioFeatureError, AudioSpectrogramError as AudioSpectrogramError, AudioUnsupportedError as AudioUnsupportedError, AudioIOError as AudioIOError, AudioFileNotFoundError as AudioFileNotFoundError, AudioFormatError as AudioFormatError, AudioDecodeError as AudioDecodeError
 from audio_samples.types import EqBandType, HpssConfig, FilterResponse, PeakPickingConfig, SampleType, PadSide, PerturbationConfig, FadeCurve, MonoConversionMethod, StereoConversionMethod, CompressorConfig, LimiterConfig, PitchDetectionMethod, ResamplingQuality, NormalizationMethod, ChannelReduction, GateConfig, ExpanderConfig, ThreeBandEqConfig, Psd, Key, Mode, PitchClass, PitchContour, PitchFrame, SosFilter
 from audio_samples.types import IirFilterDesign as IirFilterDesign, EqBand as EqBand, ParametricEq as ParametricEq, OnsetDetectionConfig as OnsetDetectionConfig, ComplexOnsetConfig as ComplexOnsetConfig, SpectralFluxConfig as SpectralFluxConfig, SpectralFluxMethod as SpectralFluxMethod, DynamicRangeMethod as DynamicRangeMethod, EnvelopeFollower as EnvelopeFollower, BeatTrackingConfig as BeatTrackingConfig, BeatTrackingData as BeatTrackingData, VadMethod as VadMethod, VadChannelPolicy as VadChannelPolicy, VadConfig as VadConfig
 from audio_samples.types import AdaptiveThresholdConfig as AdaptiveThresholdConfig, AdaptiveThresholdMethod as AdaptiveThresholdMethod, HpssConfig as HpssConfig, IirFilterType as IirFilterType, KneeType as KneeType, NoiseColor as NoiseColor, PerturbationMethod as PerturbationMethod, SideChainConfig as SideChainConfig, SpectrogramScale as SpectrogramScale
@@ -62,7 +62,6 @@ from audio_samples import (
     _SingleSample as _SingleSample,
     _UnknownDtype as _UnknownDtype,
     _WindowSpec as _WindowSpec,
-    plotting as plotting,
 )
 
 _T = TypeVar("_T", bound=np.generic)
@@ -1114,6 +1113,15 @@ def r_AudioSamples____array____1(self_: AudioSamples[_T], dtype: None, copy: Opt
 
 def r_AudioSamples____array____2(self_: AudioSamples[_T], dtype: DTypeLike, copy: Optional[bool]) -> None:
     reveal_type(self_.__array__(dtype, copy))
+
+def r_AudioSamples____dlpack____1(self_: AudioSamples[_T], *, stream: Any | None, max_version: tuple[int, int] | None, dl_device: tuple[int, int] | None, copy: bool | None) -> None:
+    reveal_type(self_.__dlpack__(stream=stream, max_version=max_version, dl_device=dl_device, copy=copy))
+
+def r_AudioSamples____dlpack_device____1(self_: AudioSamples[_T]) -> None:
+    reveal_type(self_.__dlpack_device__())
+
+def r_AudioSamples__from_dlpack__1(x: Any, sample_rate: int) -> None:
+    reveal_type(AudioSamples.from_dlpack(x, sample_rate))
 
 def r_AudioSamples____array_ufunc____1(self_: AudioSamples[_T], ufunc: Any, method: str, *inputs: Any, **kwargs: Any) -> None:
     reveal_type(self_.__array_ufunc__(ufunc, method, *inputs, **kwargs))

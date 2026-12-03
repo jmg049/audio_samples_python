@@ -5146,6 +5146,34 @@ class AudioSamples(Generic[_S_co]):
         """NumPy array protocol (``np.asarray(audio)``)."""
         ...
 
+    def __dlpack__(
+        self,
+        *,
+        stream: Any | None = None,
+        max_version: tuple[int, int] | None = None,
+        dl_device: tuple[int, int] | None = None,
+        copy: bool | None = None,
+    ) -> Any:
+        """DLPack protocol (``torch.from_dlpack(audio)``, ``np.from_dlpack(audio)``).
+
+        The tensor shares this audio's memory, in its own sample type: 1-D
+        ``[samples]`` for mono, 2-D ``[channels, samples]`` otherwise. 24-bit audio
+        raises ``BufferError``."""
+        ...
+
+    def __dlpack_device__(self) -> tuple[int, int]:
+        """DLPack device: always ``(1, 0)``, the CPU."""
+        ...
+
+    @staticmethod
+    def from_dlpack(x: Any, sample_rate: int) -> AudioSamples[Any]:
+        """Audio sharing the memory of any DLPack tensor (PyTorch, JAX, NumPy, ...).
+
+        A 1-D tensor gives mono audio, a 2-D ``[channels, samples]`` tensor
+        multi-channel audio. The data type becomes the sample type unchanged and
+        must be uint8, int16, int32, float32 or float64."""
+        ...
+
     def __array_ufunc__(
         self, ufunc: Any, method: str, *inputs: Any, **kwargs: Any
     ) -> Any:

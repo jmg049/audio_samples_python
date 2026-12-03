@@ -385,6 +385,12 @@ peak = np.max(np.abs(audio))                             # same as on audio.to_n
 spectrum = np.fft.rfft(audio)
 ```
 
+**Tensor libraries.** `AudioSamples` supports DLPack, so PyTorch, JAX and NumPy
+can share its memory without copying: `torch.from_dlpack(audio)` gives a tensor of
+the audio's own sample type, shaped `[samples]` or `[channels, samples]`, and
+`aus.AudioSamples.from_dlpack(tensor, sample_rate)` goes the other way. The tensor
+carries no sample rate, so give it again when coming back.
+
 **Memory sharing.** `AudioSamples.new_mono(arr, sr)` and `new_multi(arr, sr)`
 do not copy: the `AudioSamples` views `arr`'s memory. Methods that work in place
 (`apply_compressor`, `apply_limiter`, `apply_iir_filter`, `filtfilt`,

@@ -52,6 +52,7 @@ compile_error!(
 
 mod args;
 mod arrays;
+mod dlpack;
 mod effects;
 mod explain;
 mod factorization;

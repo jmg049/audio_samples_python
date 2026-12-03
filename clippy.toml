@@ -1,1 +1,1 @@
-doc-valid-idents = ["NumPy", "SciPy", "MathJax", "MyST", "PyTorch", ".."]
+doc-valid-idents = ["NumPy", "SciPy", "MathJax", "MyST", "PyTorch", "DLPack", ".."]

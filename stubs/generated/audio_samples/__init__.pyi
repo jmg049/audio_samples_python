@@ -80,6 +80,34 @@ class AudioSamples:
         `AudioSamples[numpy.float32]` names audio of that sample type in annotations; the type
         stubs use it to tie the precision of analysis results to the sample type.
         """
+    def __dlpack__(self, /, *, stream: "Any | None" = None, max_version: "tuple[int, int] | None" = None, dl_device: "tuple[int, int] | None" = None, copy: "bool | None" = None) -> "Any":
+        """
+        Export the samples as a DLPack capsule, for ``torch.from_dlpack``,
+        ``numpy.from_dlpack``, ``jax.numpy.from_dlpack`` and other array libraries.
+
+        The tensor shares this audio's memory: nothing is copied. Mono audio gives a
+        1-D tensor ``[samples]`` and multi-channel audio a 2-D tensor
+        ``[channels, samples]``, of the audio's own sample type. A tensor carries no
+        sample rate.
+
+        In-place methods called later write to the shared memory, so the tensor sees
+        them. Audio that owned its samples views a NumPy array from here on, as
+        audio made with ``new_mono`` does.
+
+        The arguments are those of the DLPack protocol and are passed on to NumPy's
+        ``ndarray.__dlpack__``. Call it through the consumer's ``from_dlpack``
+        rather than directly.
+
+        Raises:
+
+            BufferError: For 24-bit audio, which has no DLPack type; convert it with
+                ``to_format`` first. Also when NumPy cannot honour the arguments,
+                such as a device other than the CPU.
+        """
+    def __dlpack_device__(self, /) -> "tuple[int, int]":
+        """
+        The DLPack device of the samples: always ``(1, 0)``, the CPU.
+        """
     def __eq__(self, other: object, /) -> bool:
         """
         Two `AudioSamples` are equal when they have the same sample type, sample
@@ -2155,6 +2183,43 @@ class AudioSamples:
             >>> # Create stereo audio
             >>> stereo = np.random.randn(2, 44100).astype(np.float32)
             >>> audio = aus.AudioSamples.from_array(stereo, sample_rate=44100)
+        """
+    @staticmethod
+    def from_dlpack(x: "Any", sample_rate: "int") -> "AudioSamples":
+        """
+        Make audio from any object that supports DLPack: a PyTorch tensor, a JAX
+        array, a NumPy array, ...
+
+        The audio shares the tensor's memory, without copying, through
+        ``numpy.from_dlpack``. A 1-D tensor gives mono audio and a 2-D tensor
+        ``[channels, samples]`` multi-channel audio. The tensor's data type becomes
+        the sample type unchanged; it must be one of uint8, int16, int32, float32
+        and float64. A read-only tensor is copied before the first in-place change.
+
+        Args:
+
+            x: An object with ``__dlpack__``, in CPU memory.
+            sample_rate (int): Sample rate in Hz. A tensor carries none.
+
+        Returns:
+
+            AudioSamples: Audio viewing the tensor's memory.
+
+        Raises:
+
+            AudioLayoutError: If the tensor is not 1-D or 2-D.
+            TypeError: If its data type is not a supported sample type, or ``x``
+                does not support DLPack.
+            ValueError: If it is empty.
+            RuntimeError, BufferError: From NumPy, if the tensor is not in CPU
+                memory or cannot be shared.
+
+        Examples:
+
+            >>> import numpy as np, audio_samples as aus
+            >>> x = aus.AudioSamples.from_dlpack(np.zeros((2, 4), dtype=np.float32), 8000)
+            >>> x.num_channels, x.sample_rate
+            (2, 8000)
         """
     def from_numpy_array_with_metadata(self, /, numpy_array: "NDArray[Any]") -> AudioSamples: ...
     def gammatone_spectrogram(self, /, spec_params: "SpectrogramParams", erb_params: "ErbParams", log_params: "Optional[LogParams]" = None) -> "NDArray[np.float64]":

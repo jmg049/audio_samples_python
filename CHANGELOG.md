@@ -34,6 +34,11 @@ has the full detail.
   `scripts/sync_spectrograms_stub.py`. It gives `ChromaParams(norm=...)` its `ChromaNorm` type and
   types the result classes. `tests/test_spectrograms_stub.py` checks the copy against its source
   and runs `mypy.stubtest` on the whole package.
+- **DLPack.** `AudioSamples` has `__dlpack__` and `__dlpack_device__`, so `torch.from_dlpack(audio)`,
+  `jax.numpy.from_dlpack(audio)` and `np.from_dlpack(audio)` share its memory without copying, in
+  its own sample type (1-D for mono, `[channels, samples]` otherwise). `AudioSamples.from_dlpack(x,
+  sample_rate)` makes audio that shares a tensor's memory. A tensor of a type that is not a sample
+  type is refused, and 24-bit audio, which has no DLPack type, raises `BufferError`.
 
 ## [0.3.0] - 2026-11-26
 
