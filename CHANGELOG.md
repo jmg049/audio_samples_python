@@ -20,6 +20,12 @@ has the full detail.
   strength functions, the explicit STFT arguments of `effects.time_stretch` and
   `effects.pitch_shift`, and `display.SvaraFormatter` and `display.cmap`. The tests compare
   against librosa 1.0.1.
+- **Exception classes follow the core's more specific errors.** Empty input and text that
+  names no accepted value raise `AudioParameterError` (a `ValueError`); a sample count that does
+  not divide by the channel count raises `AudioLayoutError` (a `ValueError`). An operation or
+  option that is not implemented, such as `track_pitch` with `PitchDetectionMethod.cepstrum`,
+  raises the new `AudioUnsupportedError`, which is also a `NotImplementedError` and so a
+  `RuntimeError`. Before, these raised `AudioRuntimeError` or `AudioParameterError`.
 
 ## [0.3.0] - 2026-11-26
 

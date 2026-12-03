@@ -17,10 +17,12 @@ class AudioError(Exception):
     """Hint on how to fix the call (also added as a note on Python 3.11+)."""
 
 class AudioParameterError(AudioError, ValueError):
-    """An argument has an invalid value (out of range, inconsistent, ...)."""
+    """An argument has an invalid value: out of range, inconsistent, empty, or text that
+    names no accepted value."""
 
 class AudioLayoutError(AudioError, ValueError):
-    """Array shape, channel count or memory layout is incompatible."""
+    """Array shape, channel count or memory layout is incompatible, including a sample
+    count that does not divide by the channel count."""
 
 class AudioConversionError(AudioError, TypeError):
     """A sample-type conversion or cast failed."""
@@ -36,6 +38,12 @@ class AudioFeatureError(AudioRuntimeError):
 
 class AudioSpectrogramError(AudioRuntimeError):
     """A spectrogram, mel, MFCC or CQT computation failed."""
+
+class AudioUnsupportedError(AudioRuntimeError, NotImplementedError):
+    """The operation or option is not implemented for this input.
+
+    Also a ``NotImplementedError``, which is itself a ``RuntimeError``.
+    """
 
 class AudioIOError(AudioError, OSError):
     """Reading or writing an audio file failed at the operating-system level."""
@@ -59,6 +67,7 @@ __all__ = [
     "AudioProcessingError",
     "AudioFeatureError",
     "AudioSpectrogramError",
+    "AudioUnsupportedError",
     "AudioIOError",
     "AudioFileNotFoundError",
     "AudioFormatError",

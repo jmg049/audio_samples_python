@@ -311,6 +311,7 @@ __all__ = [
     "AudioLayoutError",
     "AudioConversionError",
     "AudioRuntimeError",
+    "AudioUnsupportedError",
     "AudioProcessingError",
     "AudioFeatureError",
     "AudioSpectrogramError",

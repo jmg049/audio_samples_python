@@ -461,7 +461,7 @@ const EXCEPTIONS_PY: &std::ffi::CStr = cr#"
 
 Every exception raised from the Rust core derives from :class:`AudioError`.
 Each subclass also derives from a built-in exception (``ValueError``,
-``TypeError``, ``RuntimeError`` or ``OSError``), so an ``except`` clause for
+``TypeError``, ``RuntimeError``, ``NotImplementedError`` or ``OSError``), so an ``except`` clause for
 the built-in type catches it too.
 
 When the Rust error carries a diagnostic, the exception has:
@@ -483,11 +483,13 @@ class AudioError(Exception):
 
 
 class AudioParameterError(AudioError, ValueError):
-    """An argument has an invalid value (out of range, inconsistent, ...)."""
+    """An argument has an invalid value: out of range, inconsistent, empty, or text that
+    names no accepted value."""
 
 
 class AudioLayoutError(AudioError, ValueError):
-    """Array shape, channel count or memory layout is incompatible."""
+    """Array shape, channel count or memory layout is incompatible, including a sample
+    count that does not divide by the channel count."""
 
 
 class AudioConversionError(AudioError, TypeError):
@@ -508,6 +510,13 @@ class AudioFeatureError(AudioRuntimeError):
 
 class AudioSpectrogramError(AudioRuntimeError):
     """A spectrogram, mel, MFCC or CQT computation failed."""
+
+class AudioUnsupportedError(AudioRuntimeError, NotImplementedError):
+    """The operation or option is not implemented for this input.
+
+    Also a ``NotImplementedError``, which is itself a ``RuntimeError``.
+    """
+
 
 
 class AudioIOError(AudioError, OSError):
@@ -550,6 +559,7 @@ __all__ = [
     "AudioRuntimeError",
     "AudioProcessingError",
     "AudioFeatureError",
+    "AudioUnsupportedError",
     "AudioSpectrogramError",
     "AudioIOError",
     "AudioFileNotFoundError",
@@ -629,7 +639,7 @@ fn diagnostic_parts(d: &dyn miette::Diagnostic) -> (Option<String>, Option<Strin
 #[allow(clippy::needless_pass_by_value)] // A `map_err` callback receives the error by value.
 fn audio_err_to_py(e: audio_samples::AudioSampleError) -> PyErr {
     use audio_samples::AudioSampleError;
-    use pyo3::exceptions::{PyRuntimeError, PyValueError};
+    use pyo3::exceptions::{PyNotImplementedError, PyRuntimeError, PyValueError};
 
     let (code, help) = diagnostic_parts(&e);
     let (class_name, message, fallback): (&str, String, fn(String) -> PyErr) = match e {
@@ -655,7 +665,23 @@ fn audio_err_to_py(e: audio_samples::AudioSampleError) -> PyErr {
             e.to_string(),
             PyRuntimeError::new_err,
         ),
-        // Every other variant (serialisation, ...).
+        // Text that names no value of the type, and empty input, are bad arguments.
+        AudioSampleError::Parse { .. }
+        | AudioSampleError::NoteParse(_)
+        | AudioSampleError::EnumParse(_)
+        | AudioSampleError::EmptyData { .. } => {
+            ("AudioParameterError", e.to_string(), PyValueError::new_err)
+        }
+        // A sample count that does not divide by the channel count.
+        AudioSampleError::InvalidNumberOfSamples { .. } => {
+            ("AudioLayoutError", e.to_string(), PyValueError::new_err)
+        }
+        AudioSampleError::Unsupported { .. } => (
+            "AudioUnsupportedError",
+            e.to_string(),
+            PyNotImplementedError::new_err,
+        ),
+        // Every other variant (formatting, I/O inside the core, ...).
         _ => ("AudioRuntimeError", e.to_string(), PyRuntimeError::new_err),
     };
     make_audio_err(class_name, message, code, help, fallback)

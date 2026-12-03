@@ -346,8 +346,21 @@ def test_autocorrelation_is_unbiased_and_fft_one_sided():
 def test_not_implemented_methods_documented():
     assert "not implemented" in aus.types.PitchDetectionMethod.__doc__
     x = aus.generation.sine_wave(220.0, 0.3, 16000)
-    with pytest.raises(AudioParameterError):
+    with pytest.raises(aus.AudioUnsupportedError) as err:
         x.track_pitch(1024, 256, aus.PitchDetectionMethod.cepstrum)
+    assert isinstance(err.value, NotImplementedError)
+    assert isinstance(err.value, RuntimeError)
+
+
+def test_channel_count_errors_are_layout_errors():
+    mono = aus.generation.sine_wave(440.0, 0.1, 8000)
+    stereo = aus.generation.stereo_sine_wave(440.0, 0.1, 8000)
+    with pytest.raises(aus.AudioLayoutError, match="stereo") as err:
+        mono.pan(0.3)
+    assert isinstance(err.value, ValueError)
+    assert err.value.code == "audio_samples::layout::channel_count_unsupported"
+    with pytest.raises(aus.AudioLayoutError):
+        AudioSamples.concatenate([mono, stereo])
 
 
 def test_onset_detection_function_returns_times_first():
