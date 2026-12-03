@@ -10,14 +10,19 @@ its own module setup). Nothing else is edited by hand.
     python scripts/sync_spectrograms_stub.py            # write the stub
     python scripts/sync_spectrograms_stub.py --check    # fail if it differs
 
-The source is ``$SPECTROGRAMS_STUB`` or ``../spectrograms`` next to this
-repository. ``tests/test_spectrograms_stub.py`` runs the check.
+The source is ``$SPECTROGRAMS_STUB`` if set. Otherwise it is the stub inside the
+source of the ``spectrograms`` crate that Cargo resolved for this build, found
+with ``cargo metadata``: the published crate in Cargo's registry, or a local
+checkout when a ``[patch]`` points there. ``tests/test_spectrograms_stub.py``
+runs the check.
 """
 
 from __future__ import annotations
 
 import ast
+import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -38,12 +43,33 @@ top-level re-exports such as ``audio_samples.StftParams``) to
 """'''
 
 
-def source_path() -> Path:
-    """The spectrograms stub to copy."""
+STUB_IN_CRATE = Path("python") / "spectrograms" / "__init__.pyi"
+
+
+def source_path() -> Path | None:
+    """The spectrograms stub to copy, or None when Cargo cannot say where the crate is."""
     env = os.environ.get("SPECTROGRAMS_STUB")
     if env:
         return Path(env)
-    return ROOT.parent / "spectrograms" / "python" / "spectrograms" / "__init__.pyi"
+    crate = _spectrograms_crate_dir()
+    return None if crate is None else crate / STUB_IN_CRATE
+
+
+def _spectrograms_crate_dir() -> Path | None:
+    """The folder of the ``spectrograms`` crate source that Cargo resolved for this package."""
+    try:
+        result = subprocess.run(
+            ["cargo", "metadata", "--format-version", "1", "--manifest-path", str(ROOT / "Cargo.toml")],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    for package in json.loads(result.stdout)["packages"]:
+        if package["name"] == "spectrograms":
+            return Path(package["manifest_path"]).parent
+    return None
 
 
 def render(upstream: str) -> str:
@@ -63,8 +89,8 @@ _VERSION_LINES = {"__version__: str\n", '    "__version__",\n'}
 
 def main(argv: list[str]) -> int:
     source = source_path()
-    if not source.is_file():
-        print(f"spectrograms stub not found: {source}", file=sys.stderr)
+    if source is None or not source.is_file():
+        print(f"spectrograms stub not found: {source or 'cargo metadata failed'}", file=sys.stderr)
         return 2
     wanted = render(source.read_text())
     if argv[1:] == ["--check"]:
