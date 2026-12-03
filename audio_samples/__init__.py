@@ -157,10 +157,8 @@ def _load_extension():
             _submod.__spec__ = _machinery.ModuleSpec(f"audio_samples.{_subname}", _NativeSubmoduleFinder)
 
     # Spectrogram / mel / MFCC parameter classes, re-exported at top level.
-    # ``WindowType`` is the spectrograms window class: it is the one accepted
-    # by ``StftParams`` and by every method taking a window.
-    # ``audio_samples.types.WindowType`` is a separate class that no function
-    # accepts; it can still be imported from ``audio_samples.types``.
+    # ``WindowType`` is the spectrograms window class, also exported as
+    # ``audio_samples.types.WindowType``.
     for _name in (
         "StftParams",
         "SpectrogramParams",

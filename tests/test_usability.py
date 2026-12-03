@@ -127,9 +127,14 @@ def test_top_level_window_type_works_in_stft_params(mono):
     assert mono.stft(kaiser).shape == result.shape
 
 
-def test_window_type_is_also_in_types():
-    assert hasattr(aus.types, "WindowType")
-    assert aus.types.WindowType.hanning is not None
+def test_window_type_is_one_class():
+    assert aus.types.WindowType is aus.WindowType
+    assert aus.types.WindowType is aus.spectrograms.WindowType
+    from audio_samples.types import WindowType
+
+    params = aus.StftParams(512, 160, WindowType.hanning)
+    assert repr(params.window) == repr(aus.WindowType.hanning)
+    assert "Hann window" in str(aus.explain.window(WindowType.hanning, 512, 16000.0))
 
 
 def test_mel_and_mfcc_via_top_level_classes(mono):

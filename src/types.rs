@@ -51,8 +51,11 @@ pub mod py_module {
         PyPitchContour, PyPitchDetectionMethod, PyPitchFrame, PyPsd, PyResamplingQuality,
         PySampleType, PySideChainConfig, PySosFilter, PySpectralFluxConfig, PySpectralFluxMethod,
         PySpectrogramScale, PyStereoConversionMethod, PyThreeBandEqConfig, PyVadChannelPolicy,
-        PyVadConfig, PyVadMethod, PyWindowType,
+        PyVadConfig, PyVadMethod,
     };
+    /// The spectrograms window class, the one every window argument accepts.
+    #[pymodule_export]
+    use spectrograms::python::PyWindowType;
 }
 
 /// Enumeration of supported audio sample data types.
@@ -282,116 +285,6 @@ impl_py_wrapper_core!(PyNormalizationMethod, NormalizationMethod);
 impl_py_wrapper_fromstr!(PyNormalizationMethod, NormalizationMethod);
 impl_py_default_static!(PyNormalizationMethod);
 impl_py_repr!(PyNormalizationMethod);
-
-/// Window function for spectral analysis and filtering.
-///
-/// `WindowType` represents a predefined window function applied to signals prior
-/// to FFT-based analysis or filtering. Different window types trade off frequency
-/// resolution against spectral leakage and side-lobe suppression.
-///
-/// Instances of `WindowType` are immutable and should be treated as enum-like
-/// values. They are accessed via class attributes rather than being constructed
-/// directly.
-///
-/// The window types are:
-///
-/// - ``WindowType.hanning``
-/// - ``WindowType.hamming``
-/// - ``WindowType.blackman``
-/// - ``WindowType.rectangular``
-///
-#[pyclass(name = "WindowType", from_py_object, module = "audio_samples.types")]
-#[derive(Default, Debug, Clone, PartialEq)]
-pub struct PyWindowType {
-    pub(crate) inner: WindowType,
-}
-
-#[pymethods]
-impl PyWindowType {
-    /// Hanning window.
-    ///
-    /// Good general-purpose window with a balanced trade-off between frequency
-    /// resolution and spectral leakage.
-    #[classattr]
-    const fn hanning() -> Self {
-        Self {
-            inner: WindowType::Hanning,
-        }
-    }
-
-    /// Hamming window.
-    ///
-    /// Similar to the Hanning window, with slightly different coefficients and
-    /// side-lobe behaviour.
-    #[classattr]
-    const fn hamming() -> Self {
-        Self {
-            inner: WindowType::Hamming,
-        }
-    }
-
-    /// Blackman window.
-    ///
-    /// Low spectral leakage at the cost of a wider main lobe and reduced
-    /// frequency resolution.
-    #[classattr]
-    const fn blackman() -> Self {
-        Self {
-            inner: WindowType::Blackman,
-        }
-    }
-
-    /// Rectangular window (no windowing).
-    ///
-    /// Best frequency resolution but high spectral leakage.
-    #[classattr]
-    const fn rectangular() -> Self {
-        Self {
-            inner: WindowType::Rectangular,
-        }
-    }
-
-    /// Kaiser window.
-    ///
-    /// Parameterised window providing a tunable trade-off between main-lobe width
-    /// and side-lobe attenuation.
-    ///
-    /// Parameters
-    /// ----------
-    /// beta : float
-    ///     Controls the trade-off between frequency resolution and spectral
-    ///     leakage. Larger values increase side-lobe suppression at the cost of
-    ///     wider main lobes.
-    #[classmethod]
-    #[pyo3(signature = (beta: "float"))]
-    const fn kaiser(_cls: &Bound<'_, PyType>, beta: f64) -> Self {
-        Self {
-            inner: WindowType::Kaiser { beta },
-        }
-    }
-
-    /// Gaussian window.
-    ///
-    /// Smooth window with a parameter controlling the effective width of the
-    /// window.
-    ///
-    /// Parameters
-    /// ----------
-    /// std : float
-    ///     Standard deviation controlling the width of the Gaussian envelope.
-    #[classmethod]
-    #[pyo3(signature = (std: "float"))]
-    const fn gaussian(_cls: &Bound<'_, PyType>, std: f64) -> Self {
-        Self {
-            inner: WindowType::Gaussian { std },
-        }
-    }
-}
-
-impl_py_wrapper_core!(PyWindowType, WindowType);
-impl_py_wrapper_fromstr!(PyWindowType, WindowType);
-impl_py_default_static!(PyWindowType);
-impl_py_repr!(PyWindowType);
 
 /// Fade curve shape for envelope operations.
 ///

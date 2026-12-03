@@ -4157,77 +4157,203 @@ class VadMethod:
 @final
 class WindowType:
     """
-    Window function for spectral analysis and filtering.
+    Python wrapper for `WindowType`.
 
-    `WindowType` represents a predefined window function applied to signals prior
-    to FFT-based analysis or filtering. Different window types trade off frequency
-    resolution against spectral leakage and side-lobe suppression.
-
-    Instances of `WindowType` are immutable and should be treated as enum-like
-    values. They are accessed via class attributes rather than being constructed
-    directly.
-
-    The window types are:
-
-    - ``WindowType.hanning``
-    - ``WindowType.hamming``
-    - ``WindowType.blackman``
-    - ``WindowType.rectangular``
+    Represents window functions used for spectral analysis. Different windows provide
+    different trade-offs between frequency resolution and spectral leakage.
     """
     blackman: Final[WindowType]
     """
-    Blackman window.
+    Create a Blackman window.
 
-    Low spectral leakage at the cost of a wider main lobe and reduced
-    frequency resolution.
+    Low spectral leakage but wider main lobe.
     """
     hamming: Final[WindowType]
     """
-    Hamming window.
+    Create a Hamming window.
 
-    Similar to the Hanning window, with slightly different coefficients and
-    side-lobe behaviour.
+    Similar to Hanning but with slightly different coefficients.
     """
     hanning: Final[WindowType]
     """
-    Hanning window.
+    Create a Hanning window.
 
-    Good general-purpose window with a balanced trade-off between frequency
-    resolution and spectral leakage.
+    Good general-purpose window with moderate leakage.
     """
     rectangular: Final[WindowType]
     """
-    Rectangular window (no windowing).
+    Create a rectangular (no) window.
 
     Best frequency resolution but high spectral leakage.
     """
-    @staticmethod
-    def default() -> WindowType: ...
+    def __repr__(self, /) -> str: ...
     @classmethod
-    def gaussian(cls, /, std: "float") -> WindowType:
+    def custom(cls, /, coefficients: Incomplete, normalize: str | None = None) -> WindowType:
         """
-        Gaussian window.
+        Create a custom window from pre-computed coefficients.
 
-        Smooth window with a parameter controlling the effective width of the
-        window.
+        The coefficients will be validated (must be finite) and stored for use
+        in spectrogram computation. The length of the coefficients must exactly
+        match the FFT size (`n_fft`) that will be used in your STFT parameters.
 
         Parameters
         ----------
-        std : float
-            Standard deviation controlling the width of the Gaussian envelope.
+        coefficients : array_like
+            1D array of window coefficients. Will be converted to float64.
+            All values must be finite (not NaN or infinity).
+        normalize : str, optional
+            Optional normalization mode:
+            - None: No normalization (use coefficients as-is)
+            - "sum": Normalize so sum equals 1.0
+            - "peak" or "max": Normalize so maximum value equals 1.0
+            - "energy" or "rms": Normalize so sum of squares equals 1.0
+
+        Returns
+        -------
+        WindowType
+            Custom window type
+
+        Raises
+        ------
+        ValueError
+            If coefficients array is empty, contains non-finite values,
+            unknown normalization mode, or normalization would divide by zero
+
+        Examples
+        --------
+        Create a custom window from NumPy array:
+
+        >>> import numpy as np
+        >>> import spectrograms as sg
+        >>> # Use a pre-made window from NumPy
+        >>> window = sg.WindowType.custom(np.blackman(512))
+        >>> # Or use SciPy windows
+        >>> from scipy.signal.windows import tukey
+        >>> window = sg.WindowType.custom(tukey(512, alpha=0.5))
+        >>> # Use in STFT parameters
+        >>> stft = sg.StftParams(n_fft=512, hop_size=256, window=window)
+        >>> # Create with normalization
+        >>> window_norm = sg.WindowType.custom(np.hamming(512), normalize="sum")
+
+        Notes
+        -----
+        The length of the custom window coefficients must exactly match the
+        `n_fft` parameter used in your STFT configuration. A mismatch will
+        cause an error at STFT parameter creation time.
+        """
+    @classmethod
+    def gaussian(cls, /, std: "float") -> WindowType:
+        """
+        Create a Gaussian window with the given standard deviation.
+
+        Parameters
+        ----------
+
+        `std` : float
+            Standard deviation parameter controlling the window width
+
+        Returns
+        -------
+
+        WindowType
+           Gaussian window type
         """
     @classmethod
     def kaiser(cls, /, beta: "float") -> WindowType:
         """
-        Kaiser window.
-
-        Parameterised window providing a tunable trade-off between main-lobe width
-        and side-lobe attenuation.
+        Create a Kaiser window with the given beta parameter.
 
         Parameters
         ----------
-        beta : float
-            Controls the trade-off between frequency resolution and spectral
-            leakage. Larger values increase side-lobe suppression at the cost of
-            wider main lobes.
+
+        `beta` : float
+           Beta parameter controlling the trade-off between main lobe width and side lobe level
+
+        Returns
+        -------
+
+        WindowType
+           Kaiser window type
+        """
+    @staticmethod
+    def make_blackman(n: "int", dtype: "str" = None) -> Any:
+        """
+        Create a Blackman window of length `n`.
+
+        Parameters
+        ----------
+
+        `n` : int
+
+        Returns
+        -------
+
+        numpy.ndarray
+            Blackman window of length `n`
+        """
+    @staticmethod
+    def make_gaussian(n: "int", std: "float", dtype: "str" = None) -> Any:
+        """
+        Create a Gaussian window of length `n` with standard deviation `std`.
+
+        Parameters
+        ----------
+
+        `n` : int
+        `std` : float
+
+        Returns
+        -------
+
+        numpy.ndarray
+            Gaussian window of length `n`
+        """
+    @staticmethod
+    def make_hamming(n: "int", dtype: "str" = None) -> Any:
+        """
+        Create a Hamming window of length `n`.
+
+        Parameters
+        ----------
+
+        `n` : int
+
+        Returns
+        -------
+
+        numpy.ndarray
+           Hamming window of length `n`
+        """
+    @staticmethod
+    def make_hanning(n: "int", dtype: "str" = None) -> Any:
+        """
+        Create a Hanning window of length `n`.
+
+        Parameters
+        ----------
+
+        `n` : int
+
+        Returns
+        -------
+
+        numpy.ndarray
+            Hanning window of length `n`
+        """
+    @staticmethod
+    def make_kaiser(n: "int", beta: "float", dtype: "str" = None) -> Any:
+        """
+        Create a Kaiser window of length `n` with parameter `beta`.
+
+        Parameters
+        ----------
+
+        `n` : int
+        `beta` : float
+
+        Returns
+        -------
+
+        numpy.ndarray
+            Kaiser window of length `n`
         """

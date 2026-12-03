@@ -18,13 +18,13 @@ use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use spectrograms::python::{
-    PyMelParams, PyMfccParams, PySpectrogramParams, PyStftParams, PyWindowType as PySpecWindowType,
+    PyMelParams, PyMfccParams, PySpectrogramParams, PyStftParams, PyWindowType,
 };
 use spectrograms::{MelParams, MfccParams, SpectrogramParams, WindowType};
 
 use crate::types::{
     PyCompressorConfig, PyEqBand, PyIirFilterDesign, PyLimiterConfig, PyOnsetDetectionConfig,
-    PyVadConfig, PyWindowType as PyTypesWindowType,
+    PyVadConfig,
 };
 use crate::{PyAudioSamples, dispatch_with_view};
 
@@ -394,12 +394,8 @@ pub fn explain_any(obj: &Bound<'_, PyAny>, ctx: &ExplainContext) -> PyResult<Exp
         let params: MfccParams = (*p.borrow()).into();
         return Ok(params.explain_with(ctx));
     }
-    if let Ok(p) = obj.cast::<PySpecWindowType>() {
+    if let Ok(p) = obj.cast::<PyWindowType>() {
         return Ok(p.borrow().as_inner().explain_with(ctx));
-    }
-    if let Ok(p) = obj.cast::<PyTypesWindowType>() {
-        let w: WindowType = p.borrow().inner.clone();
-        return Ok(w.explain_with(ctx));
     }
     if let Ok(p) = obj.cast::<PyIirFilterDesign>() {
         return Ok(p.borrow().inner.explain_with(ctx));
@@ -594,10 +590,8 @@ fn topic_window(
     n: usize,
     sample_rate: f64,
 ) -> PyResult<PyExplainDoc> {
-    let w: WindowType = if let Ok(p) = window_type.cast::<PySpecWindowType>() {
+    let w: WindowType = if let Ok(p) = window_type.cast::<PyWindowType>() {
         p.borrow().as_inner().clone()
-    } else if let Ok(p) = window_type.cast::<PyTypesWindowType>() {
-        p.borrow().inner.clone()
     } else {
         return Err(PyTypeError::new_err("window_type must be a WindowType"));
     };

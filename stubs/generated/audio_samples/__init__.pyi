@@ -1,6 +1,6 @@
 from . import arrays as arrays, effects as effects, explain as explain, factorization as factorization, features as features, inverse as inverse, io as io, linalg as linalg, notation as notation, pitch_filterbank as pitch_filterbank, rhythm as rhythm, segment as segment, sequence as sequence, spectral as spectral, types as types, utils as utils
 from .explain import ExplainDoc
-from .types import BeatTrackingData, Key, PitchContour, Psd, ResamplingQuality, SampleType
+from .types import BeatTrackingData, Key, PitchContour, Psd, ResamplingQuality, SampleType, WindowType
 from _typeshed import Incomplete
 from collections.abc import Callable, Sequence
 from numpy.random import BitGenerator, Generator, RandomState, SeedSequence
@@ -2316,7 +2316,7 @@ class AudioSamples:
 
             AudioSamples: the harmonic component, same length.
         """
-    def harmonic_analysis(self, /, fundamental_freq: float, num_harmonics: int, tolerance: float, n_fft: int | None, window_type: Any | None) -> list[float]:
+    def harmonic_analysis(self, /, fundamental_freq: float, num_harmonics: int, tolerance: float, n_fft: int | None, window_type: WindowType | None) -> list[float]:
         """
         Measure harmonic amplitudes relative to a fundamental frequency.
 
@@ -2355,7 +2355,7 @@ class AudioSamples:
             tuple[AudioSamples, AudioSamples]: ``(harmonic, percussive)``; with
             margins of 1 they sum to the input up to round-off.
         """
-    def harmonic_to_noise_ratio(self, /, fundamental_freq: float, num_harmonics: int, n_fft: int | None, window_type: Any | None) -> float:
+    def harmonic_to_noise_ratio(self, /, fundamental_freq: float, num_harmonics: int, n_fft: int | None, window_type: WindowType | None) -> float:
         """
         Estimate the harmonic-to-noise ratio around a fundamental frequency.
 

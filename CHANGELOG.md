@@ -9,6 +9,11 @@ changes in the core are summarised here where Python users will notice them; the
 crate's [CHANGELOG](https://github.com/jmg049/audio_samples/blob/main/CHANGELOG.md)
 has the full detail.
 
+## [Unreleased]
+
+- `audio_samples.types.WindowType` is the same class as `audio_samples.WindowType` (the
+  spectrograms window class). It was a second class that no function accepted.
+
 ## [0.3.0] - Unreleased
 
 Built on audio_samples 3.0, audio_samples_io 0.4 and spectrograms 2.2.1. spectrograms 2.2
