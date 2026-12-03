@@ -9,7 +9,9 @@ use pyo3::{
     prelude::*,
 };
 
-use crate::{PyAudioSamples, nzu32_or_err};
+use std::num::NonZeroU32;
+
+use crate::PyAudioSamples;
 
 #[derive(Debug, Clone, Copy)]
 pub enum Generator {
@@ -62,16 +64,33 @@ macro_rules! dispatch_audio {
     }};
 }
 
+/// `AudioParameterError` (a `ValueError`) for a bad generator argument, the class the core's
+/// own parameter errors map to.
+fn param_err(message: impl Into<String>) -> PyErr {
+    crate::make_audio_err(
+        "AudioParameterError",
+        message.into(),
+        None,
+        None,
+        PyValueError::new_err,
+    )
+}
+
+fn positive_rate(sample_rate: u32) -> PyResult<NonZeroU32> {
+    NonZeroU32::new(sample_rate)
+        .ok_or_else(|| param_err("sample_rate must be greater than zero, got 0"))
+}
+
 /// Converts a duration in seconds to a `Duration`, rejecting values that are not finite and
 /// positive (`Duration::from_secs_f64` panics on them).
 fn positive_duration(duration_secs: f64) -> PyResult<Duration> {
     if !(duration_secs.is_finite() && duration_secs > 0.0) {
-        return Err(PyValueError::new_err(format!(
+        return Err(param_err(format!(
             "duration_secs must be finite and positive, got {duration_secs}"
         )));
     }
     Duration::try_from_secs_f64(duration_secs)
-        .map_err(|e| PyValueError::new_err(format!("duration_secs {duration_secs}: {e}")))
+        .map_err(|e| param_err(format!("duration_secs {duration_secs}: {e}")))
 }
 
 fn generate_audio(
@@ -83,7 +102,7 @@ fn generate_audio(
     dtype: Option<Bound<'_, PyAny>>,
 ) -> PyResult<PyAudioSamples> {
     let duration = positive_duration(duration_secs)?;
-    let sample_rate = nzu32_or_err(sample_rate)?;
+    let sample_rate = positive_rate(sample_rate)?;
 
     dispatch_audio!(py, dtype, |T| {
         let audio = match generator {
@@ -107,7 +126,6 @@ fn generate_audio(
             }
             Generator::ExponentialChirp { f0, f1 } => {
                 audio_samples::exponential_chirp::<T>(f0, f1, duration, sample_rate, amplitude)
-                    .map_err(crate::audio_err_to_py)?
             }
             Generator::SquareBandlimited { frequency } => {
                 audio_samples::square_wave_bandlimited::<T>(
@@ -146,7 +164,8 @@ fn generate_audio(
                 audio_samples::impulse::<T>(duration, sample_rate, amplitude, position)
             }
             Generator::Silence => audio_samples::silence::<T>(duration, sample_rate),
-        };
+        }
+        .map_err(crate::audio_err_to_py)?;
 
         Ok(PyAudioSamples::from_audio_samples(audio))
     })
@@ -154,6 +173,11 @@ fn generate_audio(
 
 /// Signal generators (tones, noise, chirps, band-limited, modulated and compound
 /// waveforms) and the example clips.
+///
+/// Every generator raises `AudioParameterError` (a `ValueError`) for a bad argument: a NaN or
+/// infinite frequency, amplitude, modulation index or step, a duration that is not finite and
+/// positive or gives more samples than memory can hold, a sample rate of 0, a negative impulse
+/// position or modulation depth, and a burst rate not above 0 or a negative decay rate.
 #[pymodule(submodule, name = "generation")]
 pub mod py_module {
     #[pymodule_export]
@@ -242,20 +266,22 @@ fn example_clip(
 ) -> PyResult<PyAudioSamples> {
     let clip = ExampleClip::from_name(name).ok_or_else(|| {
         let names = ExampleClip::ALL.map(ExampleClip::name).join(", ");
-        PyValueError::new_err(format!(
+        param_err(format!(
             "name: unknown example clip {name:?}; the clips are {names}"
         ))
     })?;
-    let sample_rate = nzu32_or_err(sample_rate)?;
+    let sample_rate = positive_rate(sample_rate)?;
     if !duration_secs.is_finite() || duration_secs * f64::from(sample_rate.get()) < 1.0 {
-        return Err(PyValueError::new_err(format!(
+        return Err(param_err(format!(
             "duration_secs: must give at least one sample at {sample_rate} Hz, got {duration_secs}"
         )));
     }
     let duration = positive_duration(duration_secs)?;
     dispatch_audio!(py, dtype, |T| {
         let audio = audio_samples::example_clip::<T>(clip, duration, sample_rate);
-        Ok(PyAudioSamples::from_audio_samples(audio))
+        Ok(PyAudioSamples::from_audio_samples(
+            audio.map_err(crate::audio_err_to_py)?,
+        ))
     })
 }
 
@@ -684,12 +710,14 @@ pub fn stereo_sine_wave(
     dtype: Option<Bound<'_, PyAny>>,
 ) -> PyResult<PyAudioSamples> {
     let duration = positive_duration(duration_secs)?;
-    let sample_rate = nzu32_or_err(sample_rate)?;
+    let sample_rate = positive_rate(sample_rate)?;
 
     dispatch_audio!(py, dtype, |T| {
         let audio =
             audio_samples::stereo_sine_wave::<T>(frequency, duration, sample_rate, amplitude);
-        Ok(PyAudioSamples::from_audio_samples(audio))
+        Ok(PyAudioSamples::from_audio_samples(
+            audio.map_err(crate::audio_err_to_py)?,
+        ))
     })
 }
 
@@ -720,7 +748,7 @@ pub fn stereo_chirp(
     dtype: Option<Bound<'_, PyAny>>,
 ) -> PyResult<PyAudioSamples> {
     let duration = positive_duration(duration_secs)?;
-    let sample_rate = nzu32_or_err(sample_rate)?;
+    let sample_rate = positive_rate(sample_rate)?;
 
     dispatch_audio!(py, dtype, |T| {
         let audio = audio_samples::stereo_chirp::<T>(
@@ -730,7 +758,9 @@ pub fn stereo_chirp(
             sample_rate,
             amplitude,
         );
-        Ok(PyAudioSamples::from_audio_samples(audio))
+        Ok(PyAudioSamples::from_audio_samples(
+            audio.map_err(crate::audio_err_to_py)?,
+        ))
     })
 }
 
@@ -755,11 +785,13 @@ pub fn stereo_silence(
     dtype: Option<Bound<'_, PyAny>>,
 ) -> PyResult<PyAudioSamples> {
     let duration = positive_duration(duration_secs)?;
-    let sample_rate = nzu32_or_err(sample_rate)?;
+    let sample_rate = positive_rate(sample_rate)?;
 
     dispatch_audio!(py, dtype, |T| {
         let audio = audio_samples::stereo_silence::<T>(duration, sample_rate);
-        Ok(PyAudioSamples::from_audio_samples(audio))
+        Ok(PyAudioSamples::from_audio_samples(
+            audio.map_err(crate::audio_err_to_py)?,
+        ))
     })
 }
 
@@ -904,11 +936,6 @@ fn exponential_chirp(
     amplitude: f64,
     dtype: Option<Bound<'_, PyAny>>,
 ) -> PyResult<PyAudioSamples> {
-    if start_freq <= 0.0 || end_freq <= 0.0 {
-        return Err(PyValueError::new_err(
-            "exponential_chirp requires start_freq > 0 and end_freq > 0",
-        ));
-    }
     generate_audio(
         py,
         Generator::ExponentialChirp {
@@ -959,7 +986,7 @@ fn fm_signal(
     dtype: Option<Bound<'_, PyAny>>,
 ) -> PyResult<PyAudioSamples> {
     let duration = positive_duration(duration_secs)?;
-    let sample_rate = nzu32_or_err(sample_rate)?;
+    let sample_rate = positive_rate(sample_rate)?;
 
     dispatch_audio!(py, dtype, |T| {
         let audio = audio_samples::fm_signal::<T>(
@@ -970,7 +997,9 @@ fn fm_signal(
             sample_rate,
             amplitude,
         );
-        Ok(PyAudioSamples::from_audio_samples(audio))
+        Ok(PyAudioSamples::from_audio_samples(
+            audio.map_err(crate::audio_err_to_py)?,
+        ))
     })
 }
 
@@ -1009,7 +1038,7 @@ fn am_signal(
     dtype: Option<Bound<'_, PyAny>>,
 ) -> PyResult<PyAudioSamples> {
     let duration = positive_duration(duration_secs)?;
-    let sample_rate = nzu32_or_err(sample_rate)?;
+    let sample_rate = positive_rate(sample_rate)?;
 
     dispatch_audio!(py, dtype, |T| {
         let audio = audio_samples::am_signal::<T>(
@@ -1020,7 +1049,9 @@ fn am_signal(
             sample_rate,
             amplitude,
         );
-        Ok(PyAudioSamples::from_audio_samples(audio))
+        Ok(PyAudioSamples::from_audio_samples(
+            audio.map_err(crate::audio_err_to_py)?,
+        ))
     })
 }
 
@@ -1054,11 +1085,11 @@ fn compound_tone(
     dtype: Option<Bound<'_, PyAny>>,
 ) -> PyResult<PyAudioSamples> {
     if components.is_empty() {
-        return Err(PyValueError::new_err(
+        return Err(param_err(
             "components must contain at least one (frequency, amplitude) tuple",
         ));
     }
-    let sample_rate = nzu32_or_err(sample_rate)?;
+    let sample_rate = positive_rate(sample_rate)?;
     let duration = positive_duration(duration_secs)?;
 
     let tone_components: Vec<ToneComponent> = components
@@ -1066,12 +1097,14 @@ fn compound_tone(
         .map(|(frequency, amplitude)| ToneComponent::new(frequency, amplitude))
         .collect();
     let components = NonEmptyVec::new(tone_components).map_err(|_| {
-        PyValueError::new_err("components must contain at least one (frequency, amplitude) tuple")
+        param_err("components must contain at least one (frequency, amplitude) tuple")
     })?;
 
     dispatch_audio!(py, dtype, |T| {
         let audio = audio_samples::compound_tone::<T>(&components, duration, sample_rate);
-        Ok(PyAudioSamples::from_audio_samples(audio))
+        Ok(PyAudioSamples::from_audio_samples(
+            audio.map_err(crate::audio_err_to_py)?,
+        ))
     })
 }
 
@@ -1104,7 +1137,7 @@ fn exponential_bursts(
     dtype: Option<Bound<'_, PyAny>>,
 ) -> PyResult<PyAudioSamples> {
     let duration = positive_duration(duration_secs)?;
-    let sample_rate = nzu32_or_err(sample_rate)?;
+    let sample_rate = positive_rate(sample_rate)?;
 
     dispatch_audio!(py, dtype, |T| {
         let audio = audio_samples::utils::generation::exponential_bursts::<T>(
@@ -1114,7 +1147,9 @@ fn exponential_bursts(
             sample_rate,
             amplitude,
         );
-        Ok(PyAudioSamples::from_audio_samples(audio))
+        Ok(PyAudioSamples::from_audio_samples(
+            audio.map_err(crate::audio_err_to_py)?,
+        ))
     })
 }
 
@@ -1137,7 +1172,7 @@ fn example_clip_info(name: &str) -> PyResult<&'static str> {
         .map(ExampleClip::description)
         .ok_or_else(|| {
             let names = ExampleClip::ALL.map(ExampleClip::name).join(", ");
-            PyValueError::new_err(format!(
+            param_err(format!(
                 "name: unknown example clip {name:?}; the clips are {names}"
             ))
         })

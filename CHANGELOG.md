@@ -45,6 +45,12 @@ has the full detail.
   Build it with `from_design(design, sample_rate, channels)` or `from_sos_filter(filter,
   channels)`; `reset` starts again from silence. A chunk with another channel count raises
   `AudioLayoutError`, and one at another sample rate `AudioParameterError`.
+- **Generators reject bad arguments with `AudioParameterError`** (a `ValueError`): a NaN or
+  infinite frequency, amplitude, modulation index or step; a duration that is not finite and
+  positive, or that needs more memory than one allocation can hold; a sample rate of 0; a
+  negative impulse position or modulation depth; and a burst rate not above 0 or a negative decay
+  rate. Before, NaN and infinite values gave NaN samples, a huge duration aborted the
+  interpreter, and the binding's own checks raised a plain `ValueError`.
 
 ## [0.3.0] - 2026-11-26
 

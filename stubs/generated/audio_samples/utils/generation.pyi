@@ -1,6 +1,11 @@
 """
 Signal generators (tones, noise, chirps, band-limited, modulated and compound
 waveforms) and the example clips.
+
+Every generator raises `AudioParameterError` (a `ValueError`) for a bad argument: a NaN or
+infinite frequency, amplitude, modulation index or step, a duration that is not finite and
+positive or gives more samples than memory can hold, a sample rate of 0, a negative impulse
+position or modulation depth, and a burst rate not above 0 or a negative decay rate.
 """
 
 from .. import AudioSamples

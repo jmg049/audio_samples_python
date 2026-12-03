@@ -517,3 +517,44 @@ def test_exponential_chirp_rejects_non_positive_frequencies(f0, f1):
 
 def test_exponential_chirp_length():
     assert aus.generation.exponential_chirp(100.0, 1000.0, 0.1, 8000).samples_per_channel() == 800
+
+
+NAN = float("nan")
+INF = float("inf")
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        pytest.param(lambda: aus.sine_wave(NAN, 0.1, 8000), id="sine NaN frequency"),
+        pytest.param(lambda: aus.cosine_wave(INF, 0.1, 8000), id="cosine infinite frequency"),
+        pytest.param(lambda: aus.square_wave(440.0, 0.1, 8000, amplitude=NAN), id="square NaN amplitude"),
+        pytest.param(lambda: aus.sawtooth_wave(NAN, 0.1, 8000), id="sawtooth NaN frequency"),
+        pytest.param(lambda: aus.triangle_wave(NAN, 0.1, 8000), id="triangle NaN frequency"),
+        pytest.param(lambda: aus.chirp(NAN, 1000.0, 0.1, 8000), id="chirp NaN start"),
+        pytest.param(lambda: aus.generation.exponential_chirp(NAN, 1000.0, 0.1, 8000), id="exp chirp NaN start"),
+        pytest.param(lambda: aus.generation.exponential_chirp(0.0, 1000.0, 0.1, 8000), id="exp chirp 0 Hz"),
+        pytest.param(lambda: aus.generation.exponential_chirp(100.0, 1000.0, 0.1, 8000, amplitude=INF), id="exp chirp infinite amplitude"),
+        pytest.param(lambda: aus.generation.square_wave_bandlimited(NAN, 0.1, 8000), id="bandlimited NaN frequency"),
+        pytest.param(lambda: aus.white_noise(0.1, 8000, amplitude=NAN), id="white noise NaN amplitude"),
+        pytest.param(lambda: aus.generation.pink_noise(0.1, 8000, amplitude=INF), id="pink noise infinite amplitude"),
+        pytest.param(lambda: aus.generation.brown_noise(0.1, 8000, step=NAN), id="brown noise NaN step"),
+        pytest.param(lambda: aus.generation.impulse(0.1, 8000, position=-0.1), id="impulse negative position"),
+        pytest.param(lambda: aus.generation.fm_signal(440.0, 5.0, NAN, 0.1, 8000), id="fm NaN index"),
+        pytest.param(lambda: aus.generation.am_signal(440.0, 5.0, -0.5, 0.1, 8000), id="am negative depth"),
+        pytest.param(lambda: aus.compound_tone([(NAN, 1.0)], 0.1, 8000), id="compound NaN component"),
+        pytest.param(lambda: aus.generation.exponential_bursts(0.0, 10.0, 0.1, 8000), id="bursts zero rate"),
+        pytest.param(lambda: aus.generation.exponential_bursts(4.0, -1.0, 0.1, 8000), id="bursts negative decay"),
+        pytest.param(lambda: aus.stereo_sine_wave(NAN, 0.1, 8000), id="stereo sine NaN frequency"),
+        pytest.param(lambda: aus.generation.stereo_chirp(100.0, NAN, 0.1, 8000), id="stereo chirp NaN end"),
+        pytest.param(lambda: aus.sine_wave(440.0, -1.0, 8000), id="negative duration"),
+        pytest.param(lambda: aus.silence(NAN, 8000), id="NaN duration"),
+        pytest.param(lambda: aus.sine_wave(440.0, 0.1, 0), id="zero sample rate"),
+        # More samples than one allocation can hold.
+        pytest.param(lambda: aus.sine_wave(440.0, 1e15, 44100), id="huge duration"),
+    ],
+)
+def test_bad_generator_parameters_raise_audio_parameter_error(make):
+    # The generation module documents AudioParameterError (a ValueError) for bad arguments.
+    with pytest.raises(aus.AudioParameterError):
+        make()
