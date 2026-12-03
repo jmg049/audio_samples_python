@@ -642,10 +642,18 @@ fn audio_err_to_py(e: audio_samples::AudioSampleError) -> PyErr {
 
     let (code, help) = diagnostic_parts(&e);
     let (class_name, message, fallback): (&str, String, fn(String) -> PyErr) = match e {
-        AudioSampleError::Parameter(_) => {
+        // Bad arguments, including empty input and text that names no value of the type.
+        AudioSampleError::Parameter(_)
+        | AudioSampleError::Parse { .. }
+        | AudioSampleError::NoteParse(_)
+        | AudioSampleError::EnumParse(_)
+        | AudioSampleError::EmptyData { .. } => {
             ("AudioParameterError", e.to_string(), PyValueError::new_err)
         }
-        AudioSampleError::Layout(_) => ("AudioLayoutError", e.to_string(), PyValueError::new_err),
+        // Includes a sample count that does not divide by the channel count.
+        AudioSampleError::Layout(_) | AudioSampleError::InvalidNumberOfSamples { .. } => {
+            ("AudioLayoutError", e.to_string(), PyValueError::new_err)
+        }
         AudioSampleError::Conversion(_) => {
             ("AudioConversionError", e.to_string(), PyTypeError::new_err)
         }
@@ -664,17 +672,6 @@ fn audio_err_to_py(e: audio_samples::AudioSampleError) -> PyErr {
             e.to_string(),
             PyRuntimeError::new_err,
         ),
-        // Text that names no value of the type, and empty input, are bad arguments.
-        AudioSampleError::Parse { .. }
-        | AudioSampleError::NoteParse(_)
-        | AudioSampleError::EnumParse(_)
-        | AudioSampleError::EmptyData { .. } => {
-            ("AudioParameterError", e.to_string(), PyValueError::new_err)
-        }
-        // A sample count that does not divide by the channel count.
-        AudioSampleError::InvalidNumberOfSamples { .. } => {
-            ("AudioLayoutError", e.to_string(), PyValueError::new_err)
-        }
         AudioSampleError::Unsupported { .. } => (
             "AudioUnsupportedError",
             e.to_string(),
