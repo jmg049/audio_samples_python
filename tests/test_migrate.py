@@ -87,6 +87,8 @@ def _public_librosa_names():
     for module_name in _MODULES:
         module = importlib.import_module(module_name)
         for attr in module.__all__:
+            if attr.startswith("_"):
+                continue  # librosa.display lists private helpers in __all__
             value = getattr(module, attr)
             if inspect.ismodule(value):
                 continue

@@ -4094,6 +4094,7 @@ class AudioSamples(Generic[_S_co]):
         fmax: Optional[float] = None,
         htk: bool = False,
         norm: _MelNormSpec = 'slaney',
+        top_db: Optional[float] = 80.0,
     ) -> NDArray[Any]: ...
     @overload
     def onset_strength(  # type: ignore[overload-overlap]
@@ -4115,6 +4116,7 @@ class AudioSamples(Generic[_S_co]):
         fmax: Optional[float] = None,
         htk: bool = False,
         norm: _MelNormSpec = 'slaney',
+        top_db: Optional[float] = 80.0,
     ) -> NDArray[np.float32]: ...
     @overload
     def onset_strength(
@@ -4136,6 +4138,7 @@ class AudioSamples(Generic[_S_co]):
         fmax: Optional[float] = None,
         htk: bool = False,
         norm: _MelNormSpec = 'slaney',
+        top_db: Optional[float] = 80.0,
     ) -> NDArray[np.float64]:
         """Onset strength envelope (spectral flux of the log-power mel spectrogram).
 
@@ -4169,6 +4172,7 @@ class AudioSamples(Generic[_S_co]):
         fmax: Optional[float] = None,
         htk: bool = False,
         norm: _MelNormSpec = 'slaney',
+        top_db: Optional[float] = 80.0,
     ) -> NDArray[Any]: ...
     @overload
     def onset_strength_multi(  # type: ignore[overload-overlap]
@@ -4191,6 +4195,7 @@ class AudioSamples(Generic[_S_co]):
         fmax: Optional[float] = None,
         htk: bool = False,
         norm: _MelNormSpec = 'slaney',
+        top_db: Optional[float] = 80.0,
     ) -> NDArray[np.float32]: ...
     @overload
     def onset_strength_multi(
@@ -4213,6 +4218,7 @@ class AudioSamples(Generic[_S_co]):
         fmax: Optional[float] = None,
         htk: bool = False,
         norm: _MelNormSpec = 'slaney',
+        top_db: Optional[float] = 80.0,
     ) -> NDArray[np.float64]:
         """Multi-band onset strength: one envelope per group of mel bins.
 

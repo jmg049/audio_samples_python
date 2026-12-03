@@ -749,21 +749,23 @@ _e(
 )
 _e("librosa.times_like", "X | sr hop_length n_fft axis", "utils.times_like", EQUIVALENT, options={"sr": _SR_KW, "hop_length": _ARRAY_HOP})
 _e("librosa.samples_like", "X | hop_length n_fft axis", "utils.samples_like", EQUIVALENT, options=_free("hop_length"))
+_FREQ_DTYPE = Only((), "Frequencies are computed and returned in float64; convert the array if you need another dtype.", names=("np.float64", "numpy.float64"))
 _e(
     "librosa.fft_frequencies",
-    "| sr n_fft",
+    "| sr n_fft dtype",
     "utils.fft_frequencies",
     WITH_DIFFERENCES,
     "Positional (n_fft, sample_rate) with no defaults; same values.",
     options={
         "sr": _POS_SR,
         "n_fft": Default(2048, "a required first argument", "Pass the FFT size positionally.", value_note="becomes positional."),
+        "dtype": _FREQ_DTYPE,
     },
 )
 _HTK = Default(False, "htk=True", "The default scale here is HTK; pass htk=False for the Slaney scale.")
 _e(
     "librosa.mel_frequencies",
-    "n_mels | fmin fmax htk",
+    "n_mels | fmin fmax htk dtype",
     "utils.mel_frequencies",
     WITH_DIFFERENCES,
     "With htk=False. The default here is HTK.",
@@ -772,13 +774,14 @@ _e(
         "fmin": Default(0.0, "a required fmin", "Pass fmin=0.0."),
         "fmax": Default(11025.0, "a required fmax", "Pass fmax=11025.0."),
         "htk": _HTK,
+        "dtype": _FREQ_DTYPE,
     },
 )
 _e("librosa.hz_to_mel", "frequencies | htk", "utils.hz_to_mel", WITH_DIFFERENCES, "With htk=False.", options={"frequencies": Renamed("freq_hz"), "htk": _HTK})
 _e("librosa.mel_to_hz", "mels | htk", "utils.mel_to_hz", WITH_DIFFERENCES, "With htk=False.", options={"mels": Renamed("mel"), "htk": _HTK})
-_e("librosa.cqt_frequencies", "n_bins | fmin bins_per_octave tuning", "utils.cqt_frequencies", EQUIVALENT)
-_e("librosa.tempo_frequencies", "n_bins | hop_length sr", "rhythm.tempo_frequencies", EQUIVALENT, options=_free("sr"))
-_e("librosa.fourier_tempo_frequencies", "| sr win_length hop_length", "rhythm.fourier_tempo_frequencies", EQUIVALENT, options=_free("sr"))
+_e("librosa.cqt_frequencies", "n_bins | fmin bins_per_octave tuning dtype", "utils.cqt_frequencies", EQUIVALENT, options={"dtype": _FREQ_DTYPE})
+_e("librosa.tempo_frequencies", "n_bins | hop_length sr dtype", "rhythm.tempo_frequencies", EQUIVALENT, options={**_free("sr"), "dtype": _FREQ_DTYPE})
+_e("librosa.fourier_tempo_frequencies", "| sr win_length hop_length dtype", "rhythm.fourier_tempo_frequencies", EQUIVALENT, options={**_free("sr"), "dtype": _FREQ_DTYPE})
 _e("librosa.hz_to_midi", "frequencies", "utils.hz_to_midi", EQUIVALENT, options={"frequencies": Renamed("freq_hz")})
 _e("librosa.midi_to_hz", "notes", "utils.midi_to_hz", EQUIVALENT, options={"notes": Renamed("midi_note")})
 _e(
@@ -886,18 +889,28 @@ _e(
 )
 _e(
     "librosa.feature.mfcc",
-    "| y sr S n_mfcc dct_type norm lifter mel_norm **",
+    "| y sr S n_mfcc dct_type norm lifter mel_norm ref top_db **",
     ("AudioSamples.mfcc_frames", "spectral.mfcc_from_mel_db"),
     WITH_DIFFERENCES,
     "float64 mel basis; n_mfcc > n_mels raises.",
-    options={**_AUDIO, "S": _NOT_METHOD, "dtype": _MEL_DTYPE},
+    options={
+        **_AUDIO,
+        "S": _NOT_METHOD,
+        "dtype": _MEL_DTYPE,
+        "top_db": Default(80.0, "None (no floor)", "Pass top_db=80.0 for librosa's 80 dB floor."),
+    },
     shape=_FRAMES,
-    behaviour=("librosa always applies an 80 dB floor to the log mel spectrogram; mfcc_frames does so only with top_db=80.0.",),
     forms=[
         Form(
             ("S",),
             ("spectral.mfcc_from_mel_db",),
-            options={"y": _NOT_AUDIO, "sr": Absorbed("not used for a mel spectrogram in dB."), "mel_norm": Absorbed("only used to compute a mel spectrogram from audio.")},
+            options={
+                "y": _NOT_AUDIO,
+                "sr": Absorbed("not used for a mel spectrogram in dB."),
+                "mel_norm": Absorbed("only used to compute a mel spectrogram from audio."),
+                "ref": Absorbed("only used to compute a mel spectrogram from audio."),
+                "top_db": Absorbed("only used to compute a mel spectrogram from audio."),
+            },
             shape="As the input, with n_mfcc rows.",
             behaviour=("S is a log mel spectrogram in dB, as in librosa.",),
         )
@@ -914,6 +927,7 @@ def _spectral_feature(
     note: str = "",
     *,
     method_extra: Mapping[str, Option] | None = None,
+    form_extra: Mapping[str, Option] | None = None,
 ) -> None:
     """A per-frame scalar with an audio method and a from-spectrogram function."""
     from_spectrogram = f"features.{short}_from_spectrogram"
@@ -921,7 +935,7 @@ def _spectral_feature(
     options: dict[str, Option] = {"y": _Y, "S": _NOT_METHOD, **dict(method_extra or {})}
     if " freq" in params:
         options["freq"] = Unsupported(f"the method uses the bin frequencies; use {from_spectrogram}(S, freq=...).")
-    form: dict[str, Option] = {"y": _NOT_AUDIO, **_computed_elsewhere(*_STFT_KWS)}
+    form: dict[str, Option] = {"y": _NOT_AUDIO, **_computed_elsewhere(*_STFT_KWS), **dict(form_extra or {})}
     if uses_sr:
         options["sr"] = _SR
         form["sr"] = _ARRAY_SR
@@ -944,7 +958,15 @@ _spectral_feature(
     EQUIVALENT,
     method_extra={"centroid": Unsupported("use features.spectral_bandwidth_from_spectrogram(S, centroid=...).")},
 )
-_spectral_feature("spectral_contrast", f"| y sr S {_STFT_PARAMS} freq fmin n_bands quantile linear", WITH_DIFFERENCES, "A band with no FFT bin raises.")
+_CONTRAST_DB = Unsupported("the peak and valley spectra are converted with ref=1.0 and top_db=80.0, librosa's defaults.")
+_spectral_feature(
+    "spectral_contrast",
+    f"| y sr S {_STFT_PARAMS} freq fmin n_bands quantile ref top_db linear",
+    WITH_DIFFERENCES,
+    "A band with no FFT bin raises; ref and top_db are fixed at librosa's defaults.",
+    method_extra={"ref": _CONTRAST_DB, "top_db": _CONTRAST_DB},
+    form_extra={"ref": _CONTRAST_DB, "top_db": _CONTRAST_DB},
+)
 _spectral_feature("spectral_flatness", f"| y S {_STFT_PARAMS} amin power", EQUIVALENT)
 _spectral_feature("spectral_rolloff", f"| y sr S {_STFT_PARAMS} freq roll_percent", EQUIVALENT)
 _e(
@@ -1190,7 +1212,7 @@ _e(
 
 _e(
     "librosa.effects.time_stretch",
-    "y | rate **",
+    "y | rate n_fft hop_length win_length window center pad_mode",
     "AudioSamples.time_stretch",
     EQUIVALENT,
     "Exactly round(n / rate) samples.",
@@ -1199,7 +1221,7 @@ _e(
 )
 _e(
     "librosa.effects.pitch_shift",
-    "y | sr n_steps bins_per_octave res_type scale **",
+    "y | sr n_steps bins_per_octave res_type scale n_fft hop_length win_length window center pad_mode",
     "AudioSamples.pitch_shift",
     WITH_DIFFERENCES,
     "Final resampling by this library's resampler, not soxr (~68 dB SNR).",
@@ -1261,7 +1283,7 @@ _e("librosa.effects.percussive", _HPSS_PARAMS, "AudioSamples.percussive", WITH_D
 
 _e(
     "librosa.onset.onset_strength",
-    "| y sr S lag max_size ref detrend center feature aggregate **",
+    "| y sr S lag max_size ref detrend center feature aggregate top_db **",
     ("AudioSamples.onset_strength", "rhythm.onset_strength"),
     EQUIVALENT,
     "float64 mel basis. Keeps librosa's 80 dB floor.",
@@ -1276,13 +1298,18 @@ _e(
         Form(
             ("S",),
             ("rhythm.onset_strength",),
-            options={"y": _NOT_AUDIO, "sr": _ARRAY_SR, "feature": Unsupported("the features are given as S.")},
+            options={
+                "y": _NOT_AUDIO,
+                "sr": _ARRAY_SR,
+                "feature": Unsupported("the features are given as S."),
+                "top_db": Absorbed("only used to compute the spectrogram from audio."),
+            },
         )
     ],
 )
 _e(
     "librosa.onset.onset_strength_multi",
-    "| y sr S n_fft hop_length lag max_size ref detrend center feature aggregate channels **",
+    "| y sr S n_fft hop_length lag max_size ref detrend center feature aggregate channels top_db **",
     ("AudioSamples.onset_strength_multi", "rhythm.onset_strength_multi"),
     WITH_DIFFERENCES,
     "The method's channels count mel bands.",
@@ -1296,7 +1323,12 @@ _e(
         Form(
             ("S",),
             ("rhythm.onset_strength_multi",),
-            options={"y": _NOT_AUDIO, "sr": _ARRAY_SR, "feature": Unsupported("the features are given as S.")},
+            options={
+                "y": _NOT_AUDIO,
+                "sr": _ARRAY_SR,
+                "feature": Unsupported("the features are given as S."),
+                "top_db": Absorbed("only used to compute the spectrogram from audio."),
+            },
         )
     ],
 )
@@ -1711,11 +1743,13 @@ _e("librosa.display.legend_for_axes", "| **", "mpl.legend_for_axes", EQUIVALENT)
 _e("librosa.display.colorbar_db", "| **", "mpl.add_db_colorbar", EQUIVALENT)
 _e("librosa.display.colorbar_phase", "| **", "mpl.add_phase_colorbar", EQUIVALENT)
 _e("librosa.display.infer_cmap", "| **", "mpl.infer_colormap", WITH_DIFFERENCES, "Keywords are sequential, boolean, diverging and threshold.")
+_e("librosa.display.cmap", "| **", "mpl.infer_colormap", WITH_DIFFERENCES, "A deprecated alias of infer_cmap in librosa. Keywords are sequential, boolean, diverging and threshold.")
 _e("librosa.display.TimeFormatter", "| **", "mpl.TimeFormatter", EQUIVALENT)
 _e("librosa.display.NoteFormatter", "| **", "mpl.NoteFormatter", EQUIVALENT)
 _e("librosa.display.LogHzFormatter", "| **", "mpl.LogHzFormatter", EQUIVALENT)
 _e("librosa.display.ChromaFormatter", "| **", "mpl.ChromaFormatter", EQUIVALENT)
 _e("librosa.display.ChromaFJSFormatter", "| **", "mpl.ChromaFJSFormatter", EQUIVALENT)
+_e("librosa.display.SvaraFormatter", "| **", "mpl.SvaraFormatter", EQUIVALENT)
 _e("librosa.display.ChromaSvaraFormatter", "| **", "mpl.ChromaSvaraFormatter", EQUIVALENT)
 _e("librosa.display.FJSFormatter", "| **", "mpl.FJSFormatter", EQUIVALENT)
 _e("librosa.display.TonnetzFormatter", "| **", "mpl.TonnetzFormatter", EQUIVALENT)

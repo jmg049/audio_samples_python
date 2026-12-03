@@ -236,6 +236,23 @@ def test_onset_strength_multi_slices_on_audio():
     _close(a.onset_strength_multi(channels=[slice(0, 32), slice(32, 96), slice(96, 128)]), bounds, 1e-15)
 
 
+@pytest.mark.parametrize("top_db", [80.0, 40.0, None])
+def test_onset_strength_top_db_matches_librosa(top_db):
+    y = _y()
+    a = aus.AudioSamples.new_mono(y, SR)
+    ref = librosa.onset.onset_strength(y=y, sr=SR, top_db=top_db)
+    _close(a.onset_strength(top_db=top_db)[0], ref, 1e-6)
+    ref_multi = librosa.onset.onset_strength_multi(y=y, sr=SR, channels=[0, 32, 128], top_db=top_db)
+    _close(a.onset_strength_multi(channels=[0, 32, 128], top_db=top_db)[0], ref_multi, 1e-6)
+    _close(np.squeeze(aus.forms.onset_strength(y=y, sr=SR, top_db=top_db)), ref, 1e-6)
+
+
+def test_onset_strength_top_db_rejects_negative():
+    a = aus.AudioSamples.new_mono(_y(), SR)
+    with pytest.raises(ValueError, match="top_db"):
+        a.onset_strength(top_db=-1.0)
+
+
 def test_slices_edge_cases():
     S = _sdb()
     kw = dict(S=S, sr=SR, n_fft=512, hop_length=128)

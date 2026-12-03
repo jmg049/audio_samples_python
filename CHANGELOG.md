@@ -13,6 +13,13 @@ has the full detail.
 
 - `audio_samples.types.WindowType` is the same class as `audio_samples.WindowType` (the
   spectrograms window class). It was a second class that no function accepted.
+- `AudioSamples.onset_strength`, `onset_strength_multi` and `forms.onset_strength` take
+  `top_db` (default 80.0, as librosa 1.0.1). `None` removes the floor of the log mel spectrogram.
+- The librosa migration table follows librosa 1.0.1: the new `dtype` of the frequency helpers,
+  `ref`/`top_db` of `feature.mfcc` and `feature.spectral_contrast`, `top_db` of the onset
+  strength functions, the explicit STFT arguments of `effects.time_stretch` and
+  `effects.pitch_shift`, and `display.SvaraFormatter` and `display.cmap`. The tests compare
+  against librosa 1.0.1.
 
 ## [0.3.0] - Unreleased
 

@@ -130,7 +130,7 @@ jobs:
         env:
           AUDIO_SAMPLES_REQUIRE_FIXTURES: "1"
         run: |
-          venv/bin/python -m pip install pytest pytest-timeout scipy librosa==1.0.0 soundfile matplotlib
+          venv/bin/python -m pip install pytest pytest-timeout scipy librosa==1.0.1 soundfile matplotlib
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE/venv/bin/python" -m pytest "$GITHUB_WORKSPACE/audio_samples_python/tests" \
             -q --rootdir="$GITHUB_WORKSPACE/audio_samples_python" -p no:cacheprovider
@@ -236,7 +236,7 @@ jobs:
           AUDIO_SAMPLES_REQUIRE_FIXTURES: "1"
         run: |
           if [ -d venv/Scripts ]; then bin=venv/Scripts; else bin=venv/bin; fi
-          "$bin/python" -m pip install pytest pytest-timeout scipy librosa==1.0.0 soundfile matplotlib
+          "$bin/python" -m pip install pytest pytest-timeout scipy librosa==1.0.1 soundfile matplotlib
           py="$GITHUB_WORKSPACE/$bin/python"
           cd "$RUNNER_TEMP"
           "$py" -m pytest "$GITHUB_WORKSPACE/audio_samples_python/tests" -q \

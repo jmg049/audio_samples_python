@@ -92,8 +92,8 @@ def r_chroma_vqt__1(*, V: NDArray[Any], fmin: Optional[float], norm: Optional[fl
 def r_tempogram_ratio__1(*, tg: NDArray[Any], bpm: NDArray[Any], sr: float, hop_length: int, freqs: Optional[NDArray[Any]], factors: Optional[NDArray[Any]], kind: Any, fill_value: float) -> None:
     reveal_type(tempogram_ratio(tg=tg, bpm=bpm, sr=sr, hop_length=hop_length, freqs=freqs, factors=factors, kind=kind, fill_value=fill_value))
 
-def r_onset_strength__1(*, y: Optional[NDArray[Any]], sr: float, S: Optional[NDArray[Any]], lag: int, max_size: int, ref: Optional[NDArray[Any]], detrend: bool, center: bool, feature: Any, n_fft: int, hop_length: int, **kwargs: Any) -> None:
-    reveal_type(onset_strength(y=y, sr=sr, S=S, lag=lag, max_size=max_size, ref=ref, detrend=detrend, center=center, feature=feature, n_fft=n_fft, hop_length=hop_length, **kwargs))
+def r_onset_strength__1(*, y: Optional[NDArray[Any]], sr: float, S: Optional[NDArray[Any]], lag: int, max_size: int, ref: Optional[NDArray[Any]], detrend: bool, center: bool, feature: Any, n_fft: int, hop_length: int, top_db: Optional[float], **kwargs: Any) -> None:
+    reveal_type(onset_strength(y=y, sr=sr, S=S, lag=lag, max_size=max_size, ref=ref, detrend=detrend, center=center, feature=feature, n_fft=n_fft, hop_length=hop_length, top_db=top_db, **kwargs))
 
 def r_salience__1(S: NDArray[Any], *, freqs: NDArray[Any], harmonics: Any, weights: Any, aggregate: Any, filter_peaks: bool, fill_value: float, kind: Any, axis: int) -> None:
     reveal_type(salience(S, freqs=freqs, harmonics=harmonics, weights=weights, aggregate=aggregate, filter_peaks=filter_peaks, fill_value=fill_value, kind=kind, axis=axis))

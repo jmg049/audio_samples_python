@@ -864,6 +864,7 @@ def onset_strength(
     feature: Any = None,
     n_fft: int = 2048,
     hop_length: int = 512,
+    top_db: float | None = 80.0,
     **kwargs: Any,
 ) -> NDArray[Any]:
     """Onset strength with any time-frequency feature.
@@ -878,9 +879,11 @@ def onset_strength(
         detrend: Remove the slowly varying component.
         center: Align the envelope with centred frames.
         feature: Called as ``feature(y=y, sr=sr, n_fft=n_fft, hop_length=hop_length, **kwargs)``;
-            its magnitude in decibels, limited to 80 dB below the peak, is the spectrogram. None uses the mel spectrogram.
+            its magnitude in decibels, limited to ``top_db`` below the peak, is the spectrogram. None uses the mel spectrogram.
         n_fft: Passed to ``feature``, and used by ``center``.
         hop_length: Passed to ``feature``, and used by ``center``.
+        top_db: Floor of the spectrogram in dB below its peak, when it is computed from ``y``.
+            None gives no floor.
         **kwargs: Passed to ``feature``.
 
     Returns:
@@ -894,7 +897,7 @@ def onset_strength(
             power = np.abs(audio.melspectrogram(n_fft=n_fft, hop_length=hop_length, **kwargs))
         else:
             power = np.abs(feature(y=y, sr=sr, n_fft=n_fft, hop_length=hop_length, **kwargs))
-        S = _aus.spectral.power_to_db(power, top_db=80.0)
+        S = _aus.spectral.power_to_db(power, top_db=top_db)
         del power
     return _aus.rhythm.onset_strength(  # type: ignore[no-any-return]
         S=np.asarray(S), sr=int(sr), lag=lag, max_size=max_size, ref=ref, detrend=detrend, center=center,

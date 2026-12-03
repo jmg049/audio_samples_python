@@ -3158,12 +3158,12 @@ class AudioSamples:
 
             AudioError: If detection function computation fails.
         """
-    def onset_strength(self, /, *, lag: int = ..., max_size: int = ..., detrend: bool = False, center: bool = True, aggregate: Any | None = None, n_fft: int = ..., hop_length: int = ..., win_length: int | None = None, window: str | tuple[str, float] | float | ArrayLike = ..., pad_mode: str = "constant", power: float = 2.0, n_mels: int = ..., fmin: float = 0.0, fmax: float | None = None, htk: bool = False, norm: Literal["slaney"] | float | None = ...) -> "NDArray[Any]":
+    def onset_strength(self, /, *, lag: int = ..., max_size: int = ..., detrend: bool = False, center: bool = True, aggregate: Any | None = None, n_fft: int = ..., hop_length: int = ..., win_length: int | None = None, window: str | tuple[str, float] | float | ArrayLike = ..., pad_mode: str = "constant", power: float = 2.0, n_mels: int = ..., fmin: float = 0.0, fmax: float | None = None, htk: bool = False, norm: Literal["slaney"] | float | None = ..., top_db: float | None = ...) -> "NDArray[Any]":
         """
         Onset strength envelope of every channel.
 
         The envelope is the aggregated positive increase of the log-power mel
-        spectrogram (``power_to_db`` with ``ref=1``, ``top_db=80``) from frame
+        spectrogram (``power_to_db`` with ``ref=1`` and ``top_db``) from frame
         ``t - lag`` to ``t``.
 
         Args:
@@ -3180,6 +3180,9 @@ class AudioSamples:
             hop_length (int): Default 512.
             win_length, window, pad_mode, power, n_mels, fmin, fmax, htk, norm:
                 Mel spectrogram parameters, as ``melspectrogram``.
+            top_db (Optional[float]): Floor of the log mel spectrogram, in dB below
+                each channel's peak. Default 80.0, as librosa. ``None`` gives no
+                floor, so each frame depends only on its own samples.
 
         Returns:
 
@@ -3191,7 +3194,7 @@ class AudioSamples:
 
             ValueError: For invalid parameters.
         """
-    def onset_strength_multi(self, /, *, channels: Any | None = None, lag: int = ..., max_size: int = ..., detrend: bool = False, center: bool = True, aggregate: Any | None = None, n_fft: int = ..., hop_length: int = ..., win_length: int | None = None, window: str | tuple[str, float] | float | ArrayLike = ..., pad_mode: str = "constant", power: float = 2.0, n_mels: int = ..., fmin: float = 0.0, fmax: float | None = None, htk: bool = False, norm: Literal["slaney"] | float | None = ...) -> "NDArray[Any]":
+    def onset_strength_multi(self, /, *, channels: Any | None = None, lag: int = ..., max_size: int = ..., detrend: bool = False, center: bool = True, aggregate: Any | None = None, n_fft: int = ..., hop_length: int = ..., win_length: int | None = None, window: str | tuple[str, float] | float | ArrayLike = ..., pad_mode: str = "constant", power: float = 2.0, n_mels: int = ..., fmin: float = 0.0, fmax: float | None = None, htk: bool = False, norm: Literal["slaney"] | float | None = ..., top_db: float | None = ...) -> "NDArray[Any]":
         """
         Multi-band onset strength of every channel: one envelope per group of
         mel bands.
@@ -3205,7 +3208,7 @@ class AudioSamples:
             aggregate: As ``onset_strength``; ``False`` keeps every mel bin.
             **kwargs: ``lag``, ``max_size``, ``detrend``, ``center``, ``n_fft``,
                 ``hop_length``, ``win_length``, ``window``, ``pad_mode``, ``power``,
-                ``n_mels``, ``fmin``, ``fmax``, ``htk``, ``norm`` as ``onset_strength``.
+                ``n_mels``, ``fmin``, ``fmax``, ``htk``, ``norm``, ``top_db`` as ``onset_strength``.
 
         Returns:
 

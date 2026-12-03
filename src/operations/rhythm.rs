@@ -14,7 +14,7 @@
 use crate::args::Int;
 use audio_samples::operations::filterbanks::Window;
 use audio_samples::operations::rhythm::{self as rh, Aggregate, OnsetStrengthConfig};
-use audio_samples::operations::spectrum::MelSpectrogramConfig;
+use audio_samples::operations::spectrum::{DbConfig, MelSpectrogramConfig};
 use audio_samples::{AudioRhythm, MelFilterNorm};
 use ndarray::Array2;
 use numpy::IntoPyArray;
@@ -136,8 +136,10 @@ fn onset_strength_config(
     fmax: Option<f64>,
     htk: bool,
     norm: MelNormArg,
+    top_db: Option<f64>,
 ) -> PyResult<OnsetStrengthConfig> {
     Ok(OnsetStrengthConfig::new()
+        .with_db(DbConfig::librosa_power().with_top_db(top_db))
         .with_lag(positive("lag", lag)?)
         .with_max_size(positive("max_size", max_size)?)
         .with_detrend(detrend)
@@ -155,7 +157,7 @@ impl PyAudioSamples {
     /// Onset strength envelope of every channel.
     ///
     /// The envelope is the aggregated positive increase of the log-power mel
-    /// spectrogram (``power_to_db`` with ``ref=1``, ``top_db=80``) from frame
+    /// spectrogram (``power_to_db`` with ``ref=1`` and ``top_db``) from frame
     /// ``t - lag`` to ``t``.
     ///
     /// Args:
@@ -172,6 +174,9 @@ impl PyAudioSamples {
     ///     hop_length (int): Default 512.
     ///     win_length, window, pad_mode, power, n_mels, fmin, fmax, htk, norm:
     ///         Mel spectrogram parameters, as ``melspectrogram``.
+    ///     top_db (Optional[float]): Floor of the log mel spectrogram, in dB below
+    ///         each channel's peak. Default 80.0, as librosa. ``None`` gives no
+    ///         floor, so each frame depends only on its own samples.
     ///
     /// Returns:
     ///
@@ -183,8 +188,8 @@ impl PyAudioSamples {
     ///
     ///     ValueError: For invalid parameters.
     #[pyo3(
-        signature = (*, lag = Int(1), max_size = Int(1), detrend = false, center = true, aggregate = None, n_fft = Int(2048), hop_length = Int(512), win_length = None, window = WindowArg(Window::Hann), pad_mode = "constant", power = 2.0, n_mels = Int(128), fmin = 0.0, fmax = None, htk = false, norm = MelNormArg(MelFilterNorm::Slaney)) -> "NDArray[Any]",
-        text_signature = "($self, *, lag=1, max_size=1, detrend=False, center=True, aggregate=None, n_fft=2048, hop_length=512, win_length=None, window='hann', pad_mode='constant', power=2.0, n_mels=128, fmin=0.0, fmax=None, htk=False, norm='slaney')"
+        signature = (*, lag = Int(1), max_size = Int(1), detrend = false, center = true, aggregate = None, n_fft = Int(2048), hop_length = Int(512), win_length = None, window = WindowArg(Window::Hann), pad_mode = "constant", power = 2.0, n_mels = Int(128), fmin = 0.0, fmax = None, htk = false, norm = MelNormArg(MelFilterNorm::Slaney), top_db = Some(80.0)) -> "NDArray[Any]",
+        text_signature = "($self, *, lag=1, max_size=1, detrend=False, center=True, aggregate=None, n_fft=2048, hop_length=512, win_length=None, window='hann', pad_mode='constant', power=2.0, n_mels=128, fmin=0.0, fmax=None, htk=False, norm='slaney', top_db=80.0)"
     )]
     #[allow(
         clippy::too_many_arguments,
@@ -209,6 +214,7 @@ impl PyAudioSamples {
         fmax: Option<f64>,
         htk: bool,
         norm: MelNormArg,
+        top_db: Option<f64>,
     ) -> PyResult<Bound<'py, PyAny>> {
         let agg = parse_aggregate(aggregate)?;
         let cfg = onset_strength_config(
@@ -228,6 +234,7 @@ impl PyAudioSamples {
             fmax,
             htk,
             norm,
+            top_db,
         )?;
         if agg.callable().is_none() {
             // Pure Rust: the GIL is released. A Python callable needs it.
@@ -253,7 +260,7 @@ impl PyAudioSamples {
     ///     aggregate: As ``onset_strength``; ``False`` keeps every mel bin.
     ///     **kwargs: ``lag``, ``max_size``, ``detrend``, ``center``, ``n_fft``,
     ///         ``hop_length``, ``win_length``, ``window``, ``pad_mode``, ``power``,
-    ///         ``n_mels``, ``fmin``, ``fmax``, ``htk``, ``norm`` as ``onset_strength``.
+    ///         ``n_mels``, ``fmin``, ``fmax``, ``htk``, ``norm``, ``top_db`` as ``onset_strength``.
     ///
     /// Returns:
     ///
@@ -265,8 +272,8 @@ impl PyAudioSamples {
     ///
     ///     ValueError: For invalid parameters or boundaries.
     #[pyo3(
-        signature = (*, channels = None, lag = Int(1), max_size = Int(1), detrend = false, center = true, aggregate = None, n_fft = Int(2048), hop_length = Int(512), win_length = None, window = WindowArg(Window::Hann), pad_mode = "constant", power = 2.0, n_mels = Int(128), fmin = 0.0, fmax = None, htk = false, norm = MelNormArg(MelFilterNorm::Slaney)) -> "NDArray[Any]",
-        text_signature = "($self, *, channels=None, lag=1, max_size=1, detrend=False, center=True, aggregate=None, n_fft=2048, hop_length=512, win_length=None, window='hann', pad_mode='constant', power=2.0, n_mels=128, fmin=0.0, fmax=None, htk=False, norm='slaney')"
+        signature = (*, channels = None, lag = Int(1), max_size = Int(1), detrend = false, center = true, aggregate = None, n_fft = Int(2048), hop_length = Int(512), win_length = None, window = WindowArg(Window::Hann), pad_mode = "constant", power = 2.0, n_mels = Int(128), fmin = 0.0, fmax = None, htk = false, norm = MelNormArg(MelFilterNorm::Slaney), top_db = Some(80.0)) -> "NDArray[Any]",
+        text_signature = "($self, *, channels=None, lag=1, max_size=1, detrend=False, center=True, aggregate=None, n_fft=2048, hop_length=512, win_length=None, window='hann', pad_mode='constant', power=2.0, n_mels=128, fmin=0.0, fmax=None, htk=False, norm='slaney', top_db=80.0)"
     )]
     #[allow(
         clippy::too_many_arguments,
@@ -292,6 +299,7 @@ impl PyAudioSamples {
         fmax: Option<f64>,
         htk: bool,
         norm: MelNormArg,
+        top_db: Option<f64>,
     ) -> PyResult<Bound<'py, PyAny>> {
         let agg = parse_aggregate(aggregate)?;
         let cfg = onset_strength_config(
@@ -311,6 +319,7 @@ impl PyAudioSamples {
             fmax,
             htk,
             norm,
+            top_db,
         )?;
         let bands = parse_channels(channels, cfg.mel.mel.n_mels.get())?;
         let scope = CallbackScope::install(agg.callable(), None, py);

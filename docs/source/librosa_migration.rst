@@ -10,7 +10,7 @@ including ``librosa.convert``), ``librosa.feature``, ``effects``, ``onset``,
 matches, then collects every documented difference.
 
 The librosa-compatible API is tested against golden fixtures produced by
-librosa 1.0.0 and, where librosa is installed, against librosa directly (the
+librosa 1.0.0 and, where librosa is installed, against librosa 1.0.1 directly (the
 ``tests/test_librosa_*.py`` suites). The tolerances, and the reasons for them,
 are in those tests.
 
@@ -807,7 +807,8 @@ array-like; for an array they return a list of names or an array of values.
      - ``AudioSamples.spectral_contrast_frames``,
        ``features.spectral_contrast_from_spectrogram``
      - with differences
-     - A band with no FFT bin raises
+     - A band with no FFT bin raises; ``ref`` and ``top_db`` are fixed at librosa's
+       defaults (1.0 and 80)
    * - ``spectral_flatness``
      - ``AudioSamples.spectral_flatness_frames``,
        ``features.spectral_flatness_from_spectrogram``
@@ -1407,6 +1408,10 @@ The plots are in ``audio_samples.mpl``, under this library's names.
      - ``mpl.infer_colormap``
      - with differences
      - Keywords are ``sequential``, ``boolean``, ``diverging``, ``threshold``
+   * - ``cmap``
+     - ``mpl.infer_colormap``
+     - with differences
+     - Deprecated alias of ``infer_cmap`` in librosa; as ``infer_cmap``
    * - ``TimeFormatter``
      - ``mpl.TimeFormatter``
      - equivalent
@@ -1425,6 +1430,10 @@ The plots are in ``audio_samples.mpl``, under this library's names.
      -
    * - ``ChromaFJSFormatter``
      - ``mpl.ChromaFJSFormatter``
+     - equivalent
+     -
+   * - ``SvaraFormatter``
+     - ``mpl.SvaraFormatter``
      - equivalent
      -
    * - ``ChromaSvaraFormatter``
