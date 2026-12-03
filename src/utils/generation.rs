@@ -107,6 +107,7 @@ fn generate_audio(
             }
             Generator::ExponentialChirp { f0, f1 } => {
                 audio_samples::exponential_chirp::<T>(f0, f1, duration, sample_rate, amplitude)
+                    .map_err(crate::audio_err_to_py)?
             }
             Generator::SquareBandlimited { frequency } => {
                 audio_samples::square_wave_bandlimited::<T>(

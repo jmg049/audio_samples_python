@@ -507,3 +507,13 @@ def test_durations_that_are_not_finite_and_positive_raise_value_error(make, dura
     # NaN, infinity and out-of-range values used to panic in the conversion to a duration.
     with pytest.raises(ValueError):
         make(duration)
+
+
+@pytest.mark.parametrize("f0, f1", [(0.0, 1000.0), (100.0, -5.0), (float("nan"), 1000.0)])
+def test_exponential_chirp_rejects_non_positive_frequencies(f0, f1):
+    with pytest.raises(ValueError):
+        aus.generation.exponential_chirp(f0, f1, 0.1, 8000)
+
+
+def test_exponential_chirp_length():
+    assert aus.generation.exponential_chirp(100.0, 1000.0, 0.1, 8000).samples_per_channel() == 800
