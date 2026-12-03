@@ -59,22 +59,6 @@ dependencies = [
     "seaborn>=0.13.2",
 ]
 
-# Enables the Rust-side plotly plotting backend (audio_samples/plotting feature).
-# This compiles the upstream audio_samples crate with its 'plotting' feature,
-# which brings in the Rust plotly, base64, and serde_json crates to generate
-# self-contained HTML plots directly from Rust.
-#
-# Because this is a Cargo feature, it must be activated at build time:
-#
-#   pip install ".[plotting]" --config-settings="build-args=--features audio-samples-plotting"
-#   # or equivalently:
-#   MATURIN_PEP517_ARGS="--features audio-samples-plotting" pip install ".[plotting]"
-#   # editable / development build:
-#   maturin develop --features audio-samples-plotting
-#
-# There are no additional *Python* dependencies — all plotting work happens in Rust.
-"plotting" = []
-
 "docs" = [
     "sphinx>=7.0.0",
     "sphinx-autodoc-typehints>=1.24.0",

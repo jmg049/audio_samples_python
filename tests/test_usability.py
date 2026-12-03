@@ -649,3 +649,9 @@ def test_repr_html_never_raises():
     for audio in cases:
         html = audio._repr_html_()
         assert html is None or "<" in html
+
+
+def test_no_plotting_attribute():
+    # Plotting is in audio_samples.mpl; there is no Rust plotting module.
+    assert not hasattr(aus, "plotting")
+    assert hasattr(aus, "mpl")

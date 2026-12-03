@@ -38,7 +38,7 @@ pyo3 = { version = "0.29", features = [
     "multiple-pymethods",
 ] }
 audio_samples = { version = "3.0.0", features = [
-    "python", "full_no_plotting", "educational"
+    "python", "full", "educational"
 ] }
 audio_samples_io = { version = "0.4.0", features = ["wav", "numpy", "flac"] }
 numpy = "0.29"
@@ -56,7 +56,6 @@ pyo3-build-config = "0.29"
 
 [features]
 default = []
-audio-samples-plotting = ["audio_samples/plotting"]
 simd = ["audio_samples/simd"]
 flac-parallel = ["audio_samples_io/flac-parallel"]
 # Embeds pyo3's introspection data, from which `scripts/stubs.sh` generates the

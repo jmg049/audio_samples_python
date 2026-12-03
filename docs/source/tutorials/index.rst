@@ -29,7 +29,7 @@ student version without the solutions, strip those cells with nbconvert::
 The same course exists in Rust: see the ``guide`` module of the ``audio_samples``
 crate (`docs.rs <https://docs.rs/audio_samples/latest/audio_samples/guide/>`_,
 available from the next release; until then build the docs locally with
-``cargo doc --features educational,full_no_plotting --open``) and its
+``cargo doc --features educational,full --open``) and its
 ``examples/tutorial_NN_*.rs`` labs. The Rust guide is also published as an
 `illustrated book <https://jmg049.github.io/audio_samples/>`_, with figures computed by the library.
 

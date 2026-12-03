@@ -26,6 +26,9 @@ has the full detail.
   option that is not implemented, such as `track_pitch` with `PitchDetectionMethod.cepstrum`,
   raises the new `AudioUnsupportedError`, which is also a `NotImplementedError` and so a
   `RuntimeError`. Before, these raised `AudioRuntimeError` or `AudioParameterError`.
+- The `audio-samples-plotting` Cargo feature, the `plotting` extra and the `audio_samples.plotting`
+  attribute are removed. The attribute was always `None`: no build exposed a plotting module.
+  Plotting with matplotlib stays in `audio_samples.mpl`.
 
 ## [0.3.0] - 2026-11-26
 

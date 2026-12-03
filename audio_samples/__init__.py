@@ -174,9 +174,6 @@ def _load_extension():
     ):
         _names[_name] = getattr(_ext.spectrograms, _name)
 
-    # Rust plotting module, None when the extension does not provide one
-    _names["plotting"] = getattr(_ext, "plotting", None)
-
     # Expose generation functions at the top level for convenience
     for _fname in (
         "sine_wave",
@@ -311,10 +308,10 @@ __all__ = [
     "AudioLayoutError",
     "AudioConversionError",
     "AudioRuntimeError",
-    "AudioUnsupportedError",
     "AudioProcessingError",
     "AudioFeatureError",
     "AudioSpectrogramError",
+    "AudioUnsupportedError",
     "AudioIOError",
     "AudioFileNotFoundError",
     "AudioFormatError",

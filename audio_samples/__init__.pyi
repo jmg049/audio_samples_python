@@ -133,8 +133,6 @@ from audio_samples.io import (
     write_with_options as write_with_options,
 )
 
-plotting: Any
-"""Rust plotly plotting module, or ``None`` when built without the plotting feature."""
 
 from . import generation as generation
 from . import io as io
@@ -5367,9 +5365,9 @@ __all__ = [
     "AudioConversionError",
     "AudioRuntimeError",
     "AudioProcessingError",
-    "AudioUnsupportedError",
     "AudioFeatureError",
     "AudioSpectrogramError",
+    "AudioUnsupportedError",
     "AudioIOError",
     "AudioFileNotFoundError",
     "AudioFormatError",

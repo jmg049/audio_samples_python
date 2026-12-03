@@ -12,7 +12,6 @@
 //!
 //! | Feature | Effect |
 //! |---|---|
-//! | `audio-samples-plotting` | Enables the `plotting` feature of `audio_samples` |
 //! | `simd` | Enables the `simd` feature of `audio_samples` |
 //! | `flac-parallel` | Enables the `flac-parallel` feature of `audio_samples_io` |
 //! | `stubs` | Embeds pyo3's introspection data for `scripts/stubs.sh` (unoptimised builds only) |
