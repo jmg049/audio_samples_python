@@ -45,6 +45,13 @@ has the full detail.
   Build it with `from_design(design, sample_rate, channels)` or `from_sos_filter(filter,
   channels)`; `reset` starts again from silence. A chunk with another channel count raises
   `AudioLayoutError`, and one at another sample rate `AudioParameterError`.
+- **Binaural spectrograms.** `AudioSamples.itd_spectrogram`, `ipd_spectrogram`, `ild_spectrogram`
+  and `ilr_spectrogram` compute the interaural time, phase and level cues of stereo audio, and
+  `itd_spectrogram_diff` and `ilr_spectrogram_diff` compare a test signal with a reference. Each
+  takes the matching params class of `audio_samples.spectrograms` (such as `ITDSpectrogramParams`)
+  and returns its result class (such as `ItdSpectrogram`). The results equal the `spectrograms`
+  functions called on the two channels. Audio without exactly two channels raises
+  `AudioLayoutError`, and params at another sample rate raise `AudioParameterError`.
 - **Generators reject bad arguments with `AudioParameterError`** (a `ValueError`): a NaN or
   infinite frequency, amplitude, modulation index or step; a duration that is not finite and
   positive, or that needs more memory than one allocation can hold; a sample rate of 0; a

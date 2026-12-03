@@ -34,6 +34,16 @@ from audio_samples.spectrograms import (
     ErbParams as ErbParams,
     WindowType as WindowType,
 )
+from audio_samples.spectrograms import (
+    ILDSpectrogramParams,
+    ILRSpectrogramParams,
+    IPDSpectrogramParams,
+    ITDSpectrogramParams,
+    IldSpectrogram,
+    IlrSpectrogram,
+    IpdSpectrogram,
+    ItdSpectrogram,
+)
 from audio_samples.exceptions import (
     AudioError as AudioError,
     AudioParameterError as AudioParameterError,
@@ -2342,6 +2352,112 @@ class AudioSamples(Generic[_S_co]):
             :param erb_params (ErbParams): Configuration for the ERB filterbank
             :param log_params (Optional[LogParams]): Optional log scale parameters for dB conversion
             :return numpy.ndarray: Gammatone spectrogram array
+        """
+        ...
+
+    def itd_spectrogram(self, params: ITDSpectrogramParams) -> ItdSpectrogram:
+        """
+        Interaural time difference (ITD) spectrogram of stereo audio, in seconds.
+
+        Compares channel 0 (left) with channel 1 (right) bin by bin. A positive
+        value means the right channel lags the left. Equals
+        ``spectrograms.compute_itd_spectrogram([left, right], params)``.
+
+        Args:
+            params: STFT parameters at the audio's sample rate, the frequency
+                range and the magnitude power.
+
+        Returns:
+            ItdSpectrogram: ``data`` shaped (bins, frames), with ``frequencies``
+            and ``times``.
+
+        Raises:
+            AudioLayoutError: If the audio does not have exactly two channels.
+            AudioParameterError: If ``params`` use another sample rate.
+            AudioSpectrogramError: If the STFT fails.
+        """
+        ...
+
+    def ipd_spectrogram(self, params: IPDSpectrogramParams) -> IpdSpectrogram:
+        """
+        Interaural phase difference (IPD) spectrogram of stereo audio, in radians.
+
+        Equals ``spectrograms.compute_ipd_spectrogram([left, right], params)``.
+        ``params.wrapped`` wraps the difference to [-pi, pi].
+
+        Raises:
+            AudioLayoutError: If the audio does not have exactly two channels.
+            AudioParameterError: If ``params`` use another sample rate.
+            AudioSpectrogramError: If the STFT fails.
+        """
+        ...
+
+    def ild_spectrogram(self, params: ILDSpectrogramParams) -> IldSpectrogram:
+        """
+        Interaural level difference (ILD) spectrogram of stereo audio, in dB.
+
+        Each value is ``-20 * log10(|right| / |left|)``: positive when the left
+        channel is louder. Equals
+        ``spectrograms.compute_ild_spectrogram([left, right], params)``.
+
+        Raises:
+            AudioLayoutError: If the audio does not have exactly two channels.
+            AudioParameterError: If ``params`` use another sample rate.
+            AudioSpectrogramError: If the STFT fails.
+        """
+        ...
+
+    def ilr_spectrogram(self, params: ILRSpectrogramParams) -> IlrSpectrogram:
+        """
+        Interaural level ratio (ILR) spectrogram of stereo audio, between -1 and 1.
+
+        Equals ``spectrograms.compute_ilr_spectrogram([left, right], params)``.
+
+        Raises:
+            AudioLayoutError: If the audio does not have exactly two channels.
+            AudioParameterError: If ``params`` use another sample rate.
+            AudioSpectrogramError: If the STFT fails.
+        """
+        ...
+
+    def itd_spectrogram_diff(
+        self, test: AudioSamples[Any], params: ITDSpectrogramParams
+    ) -> tuple[NDArray[np.float64], float, float]:
+        """
+        How far the ITD of ``test`` is from the ITD of this signal.
+
+        Equals ``spectrograms.compute_itd_spectrogram_diff``. The two signals
+        may have different sample types.
+
+        Returns:
+            The ITD difference per frame, its mean in degrees, and its mean in
+            seconds.
+
+        Raises:
+            AudioLayoutError: If either signal does not have exactly two channels.
+            AudioParameterError: If ``params`` use another sample rate, or
+                ``test`` has another sample rate or length.
+            AudioSpectrogramError: If the STFT fails.
+        """
+        ...
+
+    def ilr_spectrogram_diff(
+        self, test: AudioSamples[Any], params: ILRSpectrogramParams
+    ) -> tuple[NDArray[np.float64], float]:
+        """
+        How far the ILR of ``test`` is from the ILR of this signal.
+
+        Equals ``spectrograms.compute_ilr_spectrogram_diff``. The two signals
+        may have different sample types.
+
+        Returns:
+            The ILR difference per frame and its mean.
+
+        Raises:
+            AudioLayoutError: If either signal does not have exactly two channels.
+            AudioParameterError: If ``params`` use another sample rate, or
+                ``test`` has another sample rate or length.
+            AudioSpectrogramError: If the STFT fails.
         """
         ...
 

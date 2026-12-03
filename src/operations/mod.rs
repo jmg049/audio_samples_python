@@ -1,4 +1,5 @@
 pub mod beats;
+pub mod binaural;
 pub mod channels;
 pub mod constant_q;
 pub mod dynamic_range;

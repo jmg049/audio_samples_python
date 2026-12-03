@@ -19,6 +19,7 @@ import numpy as np
 from numpy.typing import NDArray, DTypeLike
 import numpy.typing as npt
 from audio_samples.spectrograms import ChromaParams as ChromaParams, CqtParams as CqtParams, LogParams as LogParams, MelParams as MelParams, MelNorm as MelNorm, MfccParams as MfccParams, SpectrogramParams as SpectrogramParams, StftParams as StftParams, StftResult as StftResult, ErbParams as ErbParams, WindowType as WindowType
+from audio_samples.spectrograms import ILDSpectrogramParams, ILRSpectrogramParams, IPDSpectrogramParams, ITDSpectrogramParams, IldSpectrogram, IlrSpectrogram, IpdSpectrogram, ItdSpectrogram
 from audio_samples.exceptions import AudioError as AudioError, AudioParameterError as AudioParameterError, AudioLayoutError as AudioLayoutError, AudioConversionError as AudioConversionError, AudioRuntimeError as AudioRuntimeError, AudioProcessingError as AudioProcessingError, AudioFeatureError as AudioFeatureError, AudioSpectrogramError as AudioSpectrogramError, AudioUnsupportedError as AudioUnsupportedError, AudioIOError as AudioIOError, AudioFileNotFoundError as AudioFileNotFoundError, AudioFormatError as AudioFormatError, AudioDecodeError as AudioDecodeError
 from audio_samples.types import EqBandType, HpssConfig, FilterResponse, PeakPickingConfig, SampleType, PadSide, PerturbationConfig, FadeCurve, MonoConversionMethod, StereoConversionMethod, CompressorConfig, LimiterConfig, PitchDetectionMethod, ResamplingQuality, NormalizationMethod, ChannelReduction, GateConfig, ExpanderConfig, ThreeBandEqConfig, Psd, Key, Mode, PitchClass, PitchContour, PitchFrame, SosFilter, MultiChannelSosFilter
 from audio_samples.types import IirFilterDesign as IirFilterDesign, EqBand as EqBand, ParametricEq as ParametricEq, OnsetDetectionConfig as OnsetDetectionConfig, ComplexOnsetConfig as ComplexOnsetConfig, SpectralFluxConfig as SpectralFluxConfig, SpectralFluxMethod as SpectralFluxMethod, DynamicRangeMethod as DynamicRangeMethod, EnvelopeFollower as EnvelopeFollower, BeatTrackingConfig as BeatTrackingConfig, BeatTrackingData as BeatTrackingData, VadMethod as VadMethod, VadChannelPolicy as VadChannelPolicy, VadConfig as VadConfig
@@ -552,6 +553,24 @@ def r_AudioSamples__mel_spectrogram__1(self_: AudioSamples[_T], spec_params: Spe
 
 def r_AudioSamples__gammatone_spectrogram__1(self_: AudioSamples[_T], spec_params: SpectrogramParams, erb_params: ErbParams, log_params: Optional[LogParams]) -> None:
     reveal_type(self_.gammatone_spectrogram(spec_params, erb_params, log_params))
+
+def r_AudioSamples__itd_spectrogram__1(self_: AudioSamples[_T], params: ITDSpectrogramParams) -> None:
+    reveal_type(self_.itd_spectrogram(params))
+
+def r_AudioSamples__ipd_spectrogram__1(self_: AudioSamples[_T], params: IPDSpectrogramParams) -> None:
+    reveal_type(self_.ipd_spectrogram(params))
+
+def r_AudioSamples__ild_spectrogram__1(self_: AudioSamples[_T], params: ILDSpectrogramParams) -> None:
+    reveal_type(self_.ild_spectrogram(params))
+
+def r_AudioSamples__ilr_spectrogram__1(self_: AudioSamples[_T], params: ILRSpectrogramParams) -> None:
+    reveal_type(self_.ilr_spectrogram(params))
+
+def r_AudioSamples__itd_spectrogram_diff__1(self_: AudioSamples[_T], test: AudioSamples[Any], params: ITDSpectrogramParams) -> None:
+    reveal_type(self_.itd_spectrogram_diff(test, params))
+
+def r_AudioSamples__ilr_spectrogram_diff__1(self_: AudioSamples[_T], test: AudioSamples[Any], params: ILRSpectrogramParams) -> None:
+    reveal_type(self_.ilr_spectrogram_diff(test, params))
 
 def r_AudioSamples__mfcc__1(self_: AudioSamples[_T], stft_params: StftParams, n_mels: int, mfcc_params: MfccParams) -> None:
     reveal_type(self_.mfcc(stft_params, n_mels, mfcc_params))
