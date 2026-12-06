@@ -136,11 +136,12 @@ dev = [
     "resampy>=0.4.3",
     "samplerate>=0.2.3",
 ]
-# Large downloads: PyTorch for the tensor interop and Qt for interactive plotting.
+# Large downloads: PyTorch and JAX for the tensor interop and Qt for interactive plotting.
 heavy = [
     "pyqt6>=6.7.1",
     "torchaudio>=2.5.1",
     "torchcodec>=0.9.1",
+    "jax>=0.4.30",
 ]
 test = [
     "pytest>=7.4.0",
