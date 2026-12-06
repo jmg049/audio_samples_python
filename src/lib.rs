@@ -1574,6 +1574,8 @@ impl PyAudioSamples {
     /// Raises:
     ///
     ///     TypeError: If array dtype is not supported or dimensions are invalid.
+    ///     ValueError: If a 24-bit array has an element with a non-zero top byte (each
+    ///         element is a 24-bit pattern in the low three bytes of its four).
     ///
     /// Examples:
     ///
@@ -1654,10 +1656,12 @@ impl PyAudioSamples {
         } else if dtype.is_equiv_to(&numpy::dtype::<I24>(arr.py())) {
             match ndim {
                 1 => {
+                    check_i24_array(untyped_array)?;
                     let typed_arr: Bound<'_, PyArray1<I24>> = arr.extract()?;
                     Ok(Self::new_mono_from_python::<I24>(typed_arr, sample_rate))
                 }
                 2 => {
+                    check_i24_array(untyped_array)?;
                     let typed_arr: Bound<'_, PyArray2<I24>> = arr.extract()?;
                     Ok(Self::new_multi_from_python::<I24>(typed_arr, sample_rate))
                 }
@@ -1699,6 +1703,7 @@ impl PyAudioSamples {
         sample_rate: NonZeroU32,
     ) -> PyResult<Self> {
         check_array_non_empty(arr.as_untyped())?;
+        check_i24_array(arr.as_untyped())?;
         Ok(Self::new_mono_from_python::<I24>(arr, sample_rate))
     }
 
@@ -1709,6 +1714,7 @@ impl PyAudioSamples {
         sample_rate: NonZeroU32,
     ) -> PyResult<Self> {
         check_array_non_empty(arr.as_untyped())?;
+        check_i24_array(arr.as_untyped())?;
         Ok(Self::new_multi_from_python::<I24>(arr, sample_rate))
     }
 
@@ -3279,6 +3285,30 @@ both must be greater than zero"
 }
 
 /// Reject an empty NumPy array (see [`check_non_empty`]).
+/// Checks, once, that every element of a 24-bit array a caller supplied has a zero top byte.
+///
+/// `I24` is four bytes with the top byte zero, and any other value is undefined behaviour, so
+/// memory from outside this package is validated before it is read as `I24`. The check is one
+/// pass over the array's `uint32` view (`I24::try_from_bits_slice`, vectorised) and does not copy
+/// it. Arrays this package makes are valid and skip the check.
+fn check_i24_array(arr: &Bound<'_, PyUntypedArray>) -> PyResult<()> {
+    let words = arr.call_method1("view", ("uint32",))?;
+    let words: numpy::PyReadonlyArrayDyn<'_, u32> = words.extract()?;
+    let valid = match words.as_slice() {
+        Ok(slice) => I24::try_from_bits_slice(slice).is_some(),
+        // A strided view: the same test, element by element.
+        Err(_) => words.as_array().iter().fold(0u32, |acc, &w| acc | w) >> 24 == 0,
+    };
+    if valid {
+        Ok(())
+    } else {
+        Err(PyValueError::new_err(
+            "24-bit samples must have a zero top byte: every element of a 24-bit array \
+must be at most 0x00FFFFFF (the 24-bit two's complement pattern of the sample)",
+        ))
+    }
+}
+
 fn check_array_non_empty(arr: &Bound<'_, PyUntypedArray>) -> PyResult<()> {
     if arr.len() == 0 {
         return Err(PyValueError::new_err(format!(

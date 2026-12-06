@@ -11,6 +11,9 @@ has the full detail.
 
 ## [Unreleased]
 
+- A 24-bit array passed to `AudioSamples.from_array` is checked once, in one pass over its
+  `uint32` view, and raises `ValueError` if any element has a non-zero top byte. Such memory is
+  not a valid 24-bit sample. Arrays the package creates are not checked again.
 - **No panics in the bindings.** Library code no longer uses `unwrap`, `expect`, `unreachable!` or
   `panic!`, and clippy denies them outside tests. Cases that were assertions on shapes and
   sample types are `ValueError` or `TypeError`.
