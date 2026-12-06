@@ -118,6 +118,17 @@ pub fn value_err(name: &str, msg: impl std::fmt::Display) -> PyErr {
     PyValueError::new_err(format!("{name}: {msg}"))
 }
 
+/// The only value of a 0-d array, or an error if it holds none.
+fn first_value<'a, T: Copy + 'a>(
+    mut values: impl Iterator<Item = &'a T>,
+    name: &str,
+) -> PyResult<T> {
+    values
+        .next()
+        .copied()
+        .ok_or_else(|| value_err(name, "expected a value, got an empty array"))
+}
+
 /// Largest value accepted by the size-like integer helpers ([`positive`],
 /// [`opt_positive`], [`non_negative`]): 2**31, the Rust crate's limit for
 /// signal-sized buffers. An FFT size, a window length, a number of states or a
@@ -528,12 +539,12 @@ pub fn to_3d<T: Clone>(a: ndarray::ArrayViewD<'_, T>, name: &str) -> PyResult<nd
     match a.ndim() {
         2 => Ok(a
             .into_dimensionality::<Ix2>()
-            .expect("ndim checked")
+            .map_err(|e| value_err(name, e))?
             .insert_axis(Axis(0))
             .to_owned()),
         3 => Ok(a
             .into_dimensionality::<Ix3>()
-            .expect("ndim checked")
+            .map_err(|e| value_err(name, e))?
             .to_owned()),
         n => Err(value_err(
             name,
@@ -691,7 +702,7 @@ pub fn map_f64<'py>(
     }
     with_float_view::<f64, _>(obj, name, |arr| {
         if is_scalar(obj)? {
-            let v = *arr.iter().next().expect("0-d array has one element");
+            let v = first_value(arr.iter(), name)?;
             return f(v).into_bound_py_any(py);
         }
         Ok(arr.mapv(f).into_pyarray(py).into_any())
@@ -708,7 +719,7 @@ pub fn map_f64_to_i64<'py>(
     let py = obj.py();
     with_float_view::<f64, _>(obj, name, |arr| {
         if is_scalar(obj)? {
-            let v = *arr.iter().next().expect("0-d array has one element");
+            let v = first_value(arr.iter(), name)?;
             return f(v).into_bound_py_any(py);
         }
         Ok(arr.mapv(f).into_pyarray(py).into_any())
@@ -761,7 +772,7 @@ where
     }
     with_float_view::<f64, _>(obj, name, |arr| {
         if is_scalar(obj)? {
-            let v = *arr.iter().next().expect("0-d array has one element");
+            let v = first_value(arr.iter(), name)?;
             return scalar_f(v).into_bound_py_any(py);
         }
         slice_map_out(py, &arr, name, slice_f)
@@ -782,7 +793,7 @@ where
     let scalar = is_scalar(obj)?;
     with_i64_view(obj, name, |v| {
         if scalar {
-            let x = *v.iter().next().expect("0-d array has one element");
+            let x = first_value(v.iter(), name)?;
             return scalar_f(x).into_bound_py_any(py);
         }
         slice_map_out(py, &v, name, slice_f)
@@ -803,7 +814,7 @@ where
     let scalar = is_scalar(obj)?;
     with_i64_view(obj, name, |v| {
         if scalar {
-            let x = *v.iter().next().expect("0-d array has one element");
+            let x = first_value(v.iter(), name)?;
             return f(x).into_bound_py_any(py);
         }
         Ok(v.mapv(&f).into_pyarray(py).into_any())
@@ -827,9 +838,10 @@ fn window_from_name(name: &str) -> PyResult<Window> {
         |b| {
             b.copy_from_slice(name.as_bytes());
             b.make_ascii_lowercase();
-            std::str::from_utf8(b)
-                .expect("ASCII lower-casing keeps UTF-8 valid")
-                .into()
+            std::str::from_utf8(b).map_or_else(
+                |_| name.to_ascii_lowercase().into(),
+                std::borrow::Cow::Borrowed,
+            )
         },
     );
     match &*lower {

@@ -216,7 +216,7 @@ pub fn chroma_stft_from_spectrogram<'py>(
     with_precision!(precision_of(S), |F| {
         let (s, nd) = spec3::<F>(S, "S")?;
         let cfg = ChromaStftConfig {
-            stft: StftConfig::default().with_n_fft(infer_n_fft(n_fft, s.dim().1)?),
+            stft: StftConfig::default().with_n_fft(infer_n_fft(n_fft, s.dim()?.1)?),
             norm,
             tuning,
             n_chroma: positive("n_chroma", n_chroma)?,
@@ -224,7 +224,8 @@ pub fn chroma_stft_from_spectrogram<'py>(
             octwidth,
             base_c,
         };
-        let r = tonal::chroma_stft_from_spectrogram(s.view(), sr, &cfg).map_err(audio_err_to_py)?;
+        let r =
+            tonal::chroma_stft_from_spectrogram(s.view()?, sr, &cfg).map_err(audio_err_to_py)?;
         Ok(squeeze_out(py, r.into_dyn(), nd == 2))
     })
 }
@@ -293,10 +294,10 @@ pub fn piptrack_from_spectrogram<'py>(
 ) -> PyResult<Bound<'py, PyAny>> {
     with_precision!(precision_of(S), |F| {
         let (s, nd) = spec3::<F>(S, "S")?;
-        let stft = StftConfig::default().with_n_fft(infer_n_fft(n_fft, s.dim().1)?);
+        let stft = StftConfig::default().with_n_fft(infer_n_fft(n_fft, s.dim()?.1)?);
         let cfg = piptrack_cfg(stft, fmin, fmax, threshold, r#ref)?;
         let (p, m) =
-            tonal::piptrack_from_spectrogram(s.view(), sr, &cfg).map_err(audio_err_to_py)?;
+            tonal::piptrack_from_spectrogram(s.view()?, sr, &cfg).map_err(audio_err_to_py)?;
         (
             squeeze_out(py, p.into_dyn(), nd == 2),
             squeeze_out(py, m.into_dyn(), nd == 2),
@@ -347,13 +348,13 @@ pub fn estimate_tuning_from_spectrogram(
 ) -> PyResult<f64> {
     with_precision!(precision_of(S), |F| {
         let (s, _) = spec3::<F>(S, "S")?;
-        let stft = StftConfig::default().with_n_fft(infer_n_fft(n_fft, s.dim().1)?);
+        let stft = StftConfig::default().with_n_fft(infer_n_fft(n_fft, s.dim()?.1)?);
         let cfg = TuningConfig {
             piptrack: piptrack_cfg(stft, fmin, fmax, threshold, r#ref)?,
             resolution,
             bins_per_octave: positive("bins_per_octave", bins_per_octave)?,
         };
-        tonal::estimate_tuning_from_spectrogram(s.view(), sr, &cfg).map_err(audio_err_to_py)
+        tonal::estimate_tuning_from_spectrogram(s.view()?, sr, &cfg).map_err(audio_err_to_py)
     })
 }
 
@@ -413,6 +414,6 @@ pub fn estimate_tuning_from_signal(
         if !(sr.is_finite() && sr > 0.0) {
             return Err(value_err("sr", format!("must be positive, got {sr}")));
         }
-        tonal::estimate_tuning_from_signal(x.view(), sr, &cfg).map_err(audio_err_to_py)
+        tonal::estimate_tuning_from_signal(x.view()?, sr, &cfg).map_err(audio_err_to_py)
     })
 }

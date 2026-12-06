@@ -508,7 +508,11 @@ _e(
     "D | rate t_out kind hop_length n_fft",
     "effects.phase_vocoder",
     EQUIVALENT,
-    "The deprecated hop_length and n_fft are accepted with a FutureWarning and unused, as in librosa 1.0.",
+    "Without librosa's unused hop_length and n_fft.",
+    options={
+        "hop_length": Absorbed("unused by the phase vocoder, and deprecated in librosa 1.0."),
+        "n_fft": Absorbed("unused by the phase vocoder, and deprecated in librosa 1.0."),
+    },
 )
 _e(
     "librosa.griffinlim",
@@ -516,7 +520,10 @@ _e(
     ("effects.griffinlim", "AudioSamples.griffinlim_audio"),
     WITH_DIFFERENCES,
     "init=None matches; random initial phases come from this library's RNG (integer seeds only).",
-    options={"rng": Default(None, "rng=0", "Repeated calls give the same output; pass rng=None for a new seed each call.")},
+    options={
+        "rng": Default(None, "rng=0", "Repeated calls give the same output; pass rng=None for a new seed each call."),
+        "random_state": Renamed("rng", "random_state is deprecated in librosa 1.0."),
+    },
 )
 _e(
     "librosa.iirt",
@@ -621,6 +628,7 @@ _e(
         "sr": _CQT_SAMPLE_RATE,
         "init": Default("random", "init=None", "librosa starts from random phases here; pass init='random' to do the same."),
         "rng": Default(None, "rng=0", "Repeated calls give the same output; pass rng=None for a new seed each call."),
+        "random_state": Renamed("rng", "random_state is deprecated in librosa 1.0."),
     },
     behaviour=("Returns an AudioSamples.",),
 )

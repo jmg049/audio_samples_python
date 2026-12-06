@@ -94,7 +94,6 @@ def test_griffinlim_cqt_random_seeds():
     np.testing.assert_array_equal(_gl_cqt(mag, f, rng=0), _gl_cqt(mag, f))
     assert not np.array_equal(_gl_cqt(mag, f, rng=0), _gl_cqt(mag, f, rng=1))
     assert not np.array_equal(_gl_cqt(mag, f, rng=None), _gl_cqt(mag, f, rng=None))
-    np.testing.assert_array_equal(_gl_cqt(mag, f, rng=3), _gl_cqt(mag, f, random_state=3))
     with pytest.raises(ValueError, match="init"):
         aus.AudioSamples.griffinlim_cqt(mag, sample_rate=SR, init="zeros")
 
@@ -125,7 +124,6 @@ def test_griffinlim_rng_accepts_numpy_generators(make):
     a = E.griffinlim(S, n_iter=2, rng=make())
     # The same generator state gives the same seed and so the same output.
     np.testing.assert_array_equal(a, E.griffinlim(S, n_iter=2, rng=make()))
-    np.testing.assert_array_equal(a, E.griffinlim(S, n_iter=2, random_state=make()))
     assert not np.array_equal(a, E.griffinlim(S, n_iter=2, rng=0))
 
 

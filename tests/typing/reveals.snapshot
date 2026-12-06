@@ -141,7 +141,6 @@ reveal_audio_samples.r_AudioSamples__fourier_tempogram__1 = mypy: numpy.ndarray[
 reveal_audio_samples.r_AudioSamples__fourier_tempogram__2 = mypy: numpy.ndarray[tuple[Any, ...], numpy.dtype[numpy.complexfloating[numpy._typing._nbit_base._32Bit, numpy._typing._nbit_base._32Bit]]] | pyright: ndarray[tuple[Any, ...], dtype[complexfloating[_32Bit, _32Bit]]]
 reveal_audio_samples.r_AudioSamples__fourier_tempogram__3 = mypy: numpy.ndarray[tuple[Any, ...], numpy.dtype[numpy.complex128]] | pyright: ndarray[tuple[Any, ...], dtype[complex128]]
 reveal_audio_samples.r_AudioSamples__frames__1 = mypy: list[numpy.ndarray[tuple[Any, ...], numpy.dtype[_T]]] | pyright: list[ndarray[tuple[Any, ...], dtype[_T@r_AudioSamples__frames__1]]]
-reveal_audio_samples.r_AudioSamples__frequency_response__1 = mypy: tuple[list[float], list[float]] | pyright: tuple[list[float], list[float]]
 reveal_audio_samples.r_AudioSamples__from_array__1 = mypy: audio_samples.AudioSamples[_S] | pyright: AudioSamples[_S@r_AudioSamples__from_array__1]
 reveal_audio_samples.r_AudioSamples__from_dlpack__1 = mypy: audio_samples.AudioSamples[Any] | pyright: AudioSamples[Any]
 reveal_audio_samples.r_AudioSamples__from_numpy_array_with_metadata__1 = mypy: audio_samples.AudioSamples[_S] | pyright: AudioSamples[_S@r_AudioSamples__from_numpy_array_with_metadata__1]

@@ -144,7 +144,7 @@ pub fn wavelet_lengths<'py>(
         };
         let out = PyArray1::<f64>::zeros(py, f.len(), false);
         // SAFETY: the array was just created and is not shared yet.
-        let lengths = unsafe { out.as_slice_mut() }.expect("a new array is contiguous");
+        let lengths = unsafe { out.as_slice_mut() }?;
         let cutoff = match alpha.filter(|a| !a.is_none()) {
             None => cq::wavelet_lengths_into(f, sr, &cfg, lengths).map_err(audio_err_to_py)?,
             Some(a) if a.extract::<f64>().is_ok() => {
@@ -270,7 +270,7 @@ pub fn chroma_cens_from_chroma<'py>(
     with_precision!(precision_of(chroma), |F| {
         let (c, nd) = spec3::<F>(chroma, "chroma")?;
         let r = cq::chroma_cens_from_chroma(
-            &c.view(),
+            &c.view()?,
             norm,
             opt_positive("win_len_smooth", win_len_smooth)?,
             &smoothing_window.0,
@@ -301,7 +301,7 @@ pub fn tonnetz_from_chroma<'py>(
 ) -> PyResult<Bound<'py, PyAny>> {
     with_precision!(precision_of(chroma), |F| {
         let (c, nd) = spec3::<F>(chroma, "chroma")?;
-        let r = cq::tonnetz_from_chroma(&c.view()).map_err(audio_err_to_py)?;
+        let r = cq::tonnetz_from_chroma(&c.view()?).map_err(audio_err_to_py)?;
         Ok(squeeze_out(py, r.into_dyn(), nd == 2))
     })
 }

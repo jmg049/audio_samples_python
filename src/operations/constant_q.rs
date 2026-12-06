@@ -478,7 +478,6 @@ impl PyAudioSamples {
     ///         None for a fresh seed on every call, or a NumPy generator, from which
     ///         one seed is drawn. The random phases come from this library's
     ///         generator.
-    ///     random_state: Deprecated alias of ``rng``.
     ///     dtype (Optional[SampleType]): Sample type of the returned audio.
     ///         ``None`` (default) gives float32 audio for a float32 ``C`` and
     ///         float64 audio for any other input. The computation runs in the
@@ -495,13 +494,13 @@ impl PyAudioSamples {
     ///         ``"random"``.
     #[staticmethod]
     #[pyo3(
-        signature = (C: "ArrayLike", *, sample_rate, n_iter = Int(32), hop_length = Int(512), fmin = None, bins_per_octave = Int(12), tuning = 0.0, filter_scale = 1.0, norm = Some(1.0), sparsity = 0.01, window = WindowArg(Window::Hann), scale = true, pad_mode = "constant", res_type = "soxr_hq", length = None, momentum = 0.99, init = None, rng = RngArg::SEEDED, random_state = None, dtype = None),
-        text_signature = "(C, *, sample_rate, n_iter=32, hop_length=512, fmin=None, bins_per_octave=12, tuning=0.0, filter_scale=1, norm=1, sparsity=0.01, window='hann', scale=True, pad_mode='constant', res_type='soxr_hq', length=None, momentum=0.99, init=None, rng=0, random_state=None, dtype=None)"
+        signature = (C: "ArrayLike", *, sample_rate, n_iter = Int(32), hop_length = Int(512), fmin = None, bins_per_octave = Int(12), tuning = 0.0, filter_scale = 1.0, norm = Some(1.0), sparsity = 0.01, window = WindowArg(Window::Hann), scale = true, pad_mode = "constant", res_type = "soxr_hq", length = None, momentum = 0.99, init = None, rng = RngArg::SEEDED, dtype = None),
+        text_signature = "(C, *, sample_rate, n_iter=32, hop_length=512, fmin=None, bins_per_octave=12, tuning=0.0, filter_scale=1, norm=1, sparsity=0.01, window='hann', scale=True, pad_mode='constant', res_type='soxr_hq', length=None, momentum=0.99, init=None, rng=0, dtype=None)"
     )]
     #[allow(
         non_snake_case,
         clippy::too_many_arguments,
-        reason = "the Python signature has 20 parameters"
+        reason = "the Python signature has 19 parameters"
     )]
     fn griffinlim_cqt(
         C: &Bound<'_, PyAny>,
@@ -522,10 +521,9 @@ impl PyAudioSamples {
         momentum: f64,
         init: Option<&str>,
         rng: RngArg,
-        random_state: Option<RngArg>,
         dtype: Option<PySampleType>,
     ) -> PyResult<Self> {
-        let init = griffinlim_init(init, random_state.unwrap_or(rng))?;
+        let init = griffinlim_init(init, rng)?;
         let cfg = CqtArgs {
             hop_length,
             fmin,

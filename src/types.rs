@@ -100,20 +100,6 @@ pub enum PySampleType {
     F64,
 }
 
-impl From<SampleType> for PySampleType {
-    fn from(value: SampleType) -> Self {
-        match value {
-            SampleType::U8 => Self::U8,
-            SampleType::I16 => Self::I16,
-            SampleType::I24 => Self::I24,
-            SampleType::I32 => Self::I32,
-            SampleType::F32 => Self::F32,
-            SampleType::F64 => Self::F64,
-            _ => unreachable!("unknown SampleType variant"),
-        }
-    }
-}
-
 impl PySampleType {
     pub(crate) fn from_numpy(py: Python<'_>, dt: &Bound<'_, PyArrayDescr>) -> PyResult<Self> {
         if dt.is_equiv_to(&numpy::dtype::<u8>(py)) {

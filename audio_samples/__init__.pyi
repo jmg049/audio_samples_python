@@ -828,12 +828,10 @@ class AudioSamples(Generic[_S_co]):
     # AudioDecomposition methods
     def hpss(
         self,
-        config: Optional[StftParams | HpssConfig] = None,
+        config: StftParams | HpssConfig,
         median_filter_harmonic: Optional[int] = None,
         median_filter_percussive: Optional[int] = None,
         mask_softness: Optional[float] = None,
-        *,
-        stft_params: Optional[StftParams] = None,
     ) -> tuple[Self, Self]:
         """Separate harmonic and percussive components using median-filter HPSS.
 
@@ -846,14 +844,12 @@ class AudioSamples(Generic[_S_co]):
                 filter length in bins. Default 17. Only with ``StftParams``.
             mask_softness: Mask softness in [0, 1] (0 = hard mask). Default 0.5.
                 Only with ``StftParams``.
-            stft_params: Deprecated keyword alias of ``config``; emits a
-                ``DeprecationWarning``. Passing both is a ``TypeError``.
 
         Returns:
             tuple: ``(harmonic, percussive)`` AudioSamples.
 
         Raises:
-            TypeError: If ``config`` is missing or neither ``StftParams`` nor
+            TypeError: If ``config`` is neither ``StftParams`` nor
                 ``HpssConfig``, or filter arguments are combined with an ``HpssConfig``.
             ValueError: If the configuration is invalid.
         """
@@ -2156,16 +2152,6 @@ class AudioSamples(Generic[_S_co]):
         ...
 
     # Frequency analysis
-    def frequency_response(
-        self, frequencies: list[float]
-    ) -> tuple[list[float], list[float]]:
-        """Deprecated: always returns a flat response (emits DeprecationWarning).
-
-        Use ``IirFilterDesign.frequency_response(frequencies, sample_rate)`` or
-        ``SosFilter.frequency_response(frequencies)`` instead.
-        """
-        ...
-
     def fft(self, n_fft: int) -> NDArray[np.complex128]:
         """One-sided FFT: ``numpy.fft.rfft(x, n_fft)`` per channel.
 
@@ -3767,7 +3753,6 @@ class AudioSamples(Generic[_S_co]):
         momentum: float = 0.99,
         init: Optional[Literal['random']] = None,
         rng: _RngLike = 0,
-        random_state: _RngLike = None,
         dtype: None = None,
     ) -> AudioSamples[Any]: ...
     @staticmethod
@@ -3792,7 +3777,6 @@ class AudioSamples(Generic[_S_co]):
         momentum: float = 0.99,
         init: Optional[Literal['random']] = None,
         rng: _RngLike = 0,
-        random_state: _RngLike = None,
         dtype: None = None,
     ) -> AudioSamples[np.float32]: ...
     @staticmethod
@@ -3817,7 +3801,6 @@ class AudioSamples(Generic[_S_co]):
         momentum: float = 0.99,
         init: Optional[Literal['random']] = None,
         rng: _RngLike = 0,
-        random_state: _RngLike = None,
         dtype: None = None,
     ) -> AudioSamples[np.float64]: ...
     @staticmethod
@@ -3842,7 +3825,6 @@ class AudioSamples(Generic[_S_co]):
         momentum: float = 0.99,
         init: Optional[Literal['random']] = None,
         rng: _RngLike = 0,
-        random_state: _RngLike = None,
         dtype: SampleType,
     ) -> AudioSamples[Any]:
         """Griffin-Lim phase retrieval from a CQT magnitude (static).

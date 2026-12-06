@@ -256,7 +256,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::U8(typed) = &seg.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -274,7 +276,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::I16(typed) = &seg.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -293,7 +297,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::I24(typed) = &seg.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -312,7 +318,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::I32(typed) = &seg.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -331,7 +339,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::F32(typed) = &seg.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -350,7 +360,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::F64(typed) = &seg.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -469,7 +481,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::U8(typed) = &src.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -492,7 +506,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::I16(typed) = &src.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -515,7 +531,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::I24(typed) = &src.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -538,7 +556,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::I32(typed) = &src.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -561,7 +581,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::F32(typed) = &src.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;
@@ -589,7 +611,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::F64(typed) = &src.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;

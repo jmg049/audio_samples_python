@@ -13,6 +13,7 @@ use audio_samples::operations::spectrum::DbConfig;
 use ndarray::{Array2, Array3, ArrayD, Axis, IxDyn, ShapeBuilder};
 use numpy::{IntoPyArray, PyUntypedArrayMethods};
 use pyo3::IntoPyObjectExt;
+use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 
 use super::args::{
@@ -61,12 +62,12 @@ pub fn spectral_centroid_from_spectrogram<'py>(
     with_precision!(precision_of(S), |F| {
         let (s, nd) = spec3::<F>(S, "S")?;
         if let Some(m) = freq_matrix::<F>(freq)? {
-            let r = feat::spectral_centroid_from_spectrogram_with_freqs(s.view(), freq3(&m)?)
+            let r = feat::spectral_centroid_from_spectrogram_with_freqs(s.view()?, freq3(&m)?)
                 .map_err(audio_err_to_py)?;
             return Ok(out(py, r, nd));
         }
-        let f = bin_frequencies(freq, sr, s.dim().1)?;
-        let r = feat::spectral_centroid_from_spectrogram(s.view(), &f).map_err(audio_err_to_py)?;
+        let f = bin_frequencies(freq, sr, s.dim()?.1)?;
+        let r = feat::spectral_centroid_from_spectrogram(s.view()?, &f).map_err(audio_err_to_py)?;
         Ok(out(py, r, nd))
     })
 }
@@ -119,19 +120,19 @@ pub fn spectral_bandwidth_from_spectrogram<'py>(
         };
         if let Some(m) = freq_matrix::<F>(freq)? {
             let r = feat::spectral_bandwidth_from_spectrogram_with_freqs(
-                spec.view(),
+                spec.view()?,
                 freq3(&m)?,
-                cen.as_ref().map(|a| a.view()),
+                cen.as_ref().map(|a| a.view()).transpose()?,
                 &cfg,
             )
             .map_err(audio_err_to_py)?;
             return Ok(out(py, r, nd));
         }
-        let freqs = bin_frequencies(freq, sr, spec.dim().1)?;
+        let freqs = bin_frequencies(freq, sr, spec.dim()?.1)?;
         let r = feat::spectral_bandwidth_from_spectrogram(
-            spec.view(),
+            spec.view()?,
             &freqs,
-            cen.as_ref().map(|a| a.view()),
+            cen.as_ref().map(|a| a.view()).transpose()?,
             &cfg,
         )
         .map_err(audio_err_to_py)?;
@@ -177,13 +178,13 @@ pub fn spectral_rolloff_from_spectrogram<'py>(
             ..SpectralRolloffConfig::default()
         };
         if let Some(m) = freq_matrix::<F>(freq)? {
-            let r = feat::spectral_rolloff_from_spectrogram_with_freqs(s.view(), freq3(&m)?, &cfg)
+            let r = feat::spectral_rolloff_from_spectrogram_with_freqs(s.view()?, freq3(&m)?, &cfg)
                 .map_err(audio_err_to_py)?;
             return Ok(out(py, r, nd));
         }
-        let f = bin_frequencies(freq, sr, s.dim().1)?;
-        let r =
-            feat::spectral_rolloff_from_spectrogram(s.view(), &f, &cfg).map_err(audio_err_to_py)?;
+        let f = bin_frequencies(freq, sr, s.dim()?.1)?;
+        let r = feat::spectral_rolloff_from_spectrogram(s.view()?, &f, &cfg)
+            .map_err(audio_err_to_py)?;
         Ok(out(py, r, nd))
     })
 }
@@ -225,7 +226,7 @@ pub fn spectral_flatness_from_spectrogram<'py>(
             ..SpectralFlatnessConfig::default()
         };
         let r =
-            feat::spectral_flatness_from_spectrogram(s.view(), &cfg).map_err(audio_err_to_py)?;
+            feat::spectral_flatness_from_spectrogram(s.view()?, &cfg).map_err(audio_err_to_py)?;
         Ok(out(py, r, nd))
     })
 }
@@ -274,7 +275,7 @@ pub fn spectral_contrast_from_spectrogram<'py>(
 ) -> PyResult<Bound<'py, PyAny>> {
     with_precision!(precision_of(S), |F| {
         let (s, nd) = spec3::<F>(S, "S")?;
-        let f = bin_frequencies(freq, sr, s.dim().1)?;
+        let f = bin_frequencies(freq, sr, s.dim()?.1)?;
         let cfg = SpectralContrastConfig {
             fmin,
             n_bands: positive("n_bands", n_bands)?,
@@ -282,7 +283,7 @@ pub fn spectral_contrast_from_spectrogram<'py>(
             linear,
             ..SpectralContrastConfig::default()
         };
-        let r = feat::spectral_contrast_from_spectrogram(s.view(), &f, sr, &cfg)
+        let r = feat::spectral_contrast_from_spectrogram(s.view()?, &f, sr, &cfg)
             .map_err(audio_err_to_py)?;
         Ok(out(py, r, nd))
     })
@@ -328,17 +329,18 @@ pub fn poly_features_from_spectrogram<'py>(
         // The fit is in float64 whatever the type of freq, so freq is not converted.
         if let Some(f) = freq.filter(|f| freq_is_matrix(f)) {
             let r = if let Ok(m) = f.extract::<numpy::PyReadonlyArrayDyn<'_, f32>>() {
-                feat::poly_features_from_spectrogram_with_freqs(s.view(), freq3(&m)?, &cfg)
+                feat::poly_features_from_spectrogram_with_freqs(s.view()?, freq3(&m)?, &cfg)
             } else {
-                let m = freq_matrix::<f64>(Some(f))?.expect("a matrix");
-                feat::poly_features_from_spectrogram_with_freqs(s.view(), freq3(&m)?, &cfg)
+                let m = freq_matrix::<f64>(Some(f))?
+                    .ok_or_else(|| value_err("freq", "expected a matrix"))?;
+                feat::poly_features_from_spectrogram_with_freqs(s.view()?, freq3(&m)?, &cfg)
             }
             .map_err(audio_err_to_py)?;
             return Ok(out(py, r, nd));
         }
-        let f = bin_frequencies(freq, sr, s.dim().1)?;
+        let f = bin_frequencies(freq, sr, s.dim()?.1)?;
         let r =
-            feat::poly_features_from_spectrogram(s.view(), &f, &cfg).map_err(audio_err_to_py)?;
+            feat::poly_features_from_spectrogram(s.view()?, &f, &cfg).map_err(audio_err_to_py)?;
         Ok(out(py, r, nd))
     })
 }
@@ -368,7 +370,7 @@ pub fn rms_from_spectrogram<'py>(
 ) -> PyResult<Bound<'py, PyAny>> {
     with_precision!(precision_of(S), |F| {
         let (s, nd) = spec3::<F>(S, "S")?;
-        let r = feat::rms_from_spectrogram(s.view(), positive("frame_length", frame_length)?)
+        let r = feat::rms_from_spectrogram(s.view()?, positive("frame_length", frame_length)?)
             .map_err(audio_err_to_py)?;
         Ok(out(py, r, nd))
     })
@@ -492,23 +494,23 @@ pub fn pcen<'py>(
         let reference = match r#ref {
             Some(r) if !r.is_none() => {
                 let (r3, rnd) = spec3(r, "ref")?;
-                if rnd != nd || r3.dim() != spec.dim() {
+                if rnd != nd || r3.dim()? != spec.dim()? {
                     return Err(value_err("ref", "must have the same shape as S"));
                 }
                 Some(r3)
             }
             _ => None,
         };
-        let (channels, n_bins, _) = spec.dim();
+        let (channels, n_bins, _) = spec.dim()?;
         let zi = match zi {
             Some(state) if !state.is_none() => Some(pcen_zi(state, channels, n_bins)?),
             _ => None,
         };
         let (pcen_out, zf) = feat::pcen_with_state(
-            spec.view(),
+            spec.view()?,
             sr,
             &cfg,
-            reference.as_ref().map(|a| a.view()),
+            reference.as_ref().map(|a| a.view()).transpose()?,
             zi.as_ref().map(|a| a.view()),
         )
         .map_err(audio_err_to_py)?;
@@ -607,7 +609,7 @@ pub fn z_weighting<'py>(
     let value = feat::z_weighting(&[0.0], min_db)
         .first()
         .copied()
-        .expect("one frequency gives one weight");
+        .ok_or_else(|| PyRuntimeError::new_err("z_weighting returned no weight"))?;
     let (shape, fortran) = if let Ok(a) = frequencies.cast::<PyArrayDyn<f64>>() {
         if a.ndim() == 0 {
             return value.into_bound_py_any(py);
@@ -777,7 +779,7 @@ pub fn perceptual_weighting<'py>(
             .with_reference(r#ref.0)
             .with_amin(amin)
             .with_top_db(top_db);
-        let r = feat::perceptual_weighting(s.view(), &f, k, &db).map_err(audio_err_to_py)?;
+        let r = feat::perceptual_weighting(s.view()?, &f, k, &db).map_err(audio_err_to_py)?;
         Ok(out(py, r, nd))
     })
 }

@@ -53,8 +53,6 @@ def phase_vocoder(
     rate: Optional[float] = None,
     t_out: Optional[npt.ArrayLike] = None,
     kind: Literal['linear'] = 'linear',
-    hop_length: Optional[int] = None,
-    n_fft: Optional[int] = None,
 ) -> NDArray[Any]: ...
 @overload
 def phase_vocoder(  # type: ignore[overload-overlap]
@@ -63,8 +61,6 @@ def phase_vocoder(  # type: ignore[overload-overlap]
     rate: Optional[float] = None,
     t_out: Optional[npt.ArrayLike] = None,
     kind: Literal['linear'] = 'linear',
-    hop_length: Optional[int] = None,
-    n_fft: Optional[int] = None,
 ) -> NDArray[np.complex64]: ...
 @overload
 def phase_vocoder(
@@ -73,8 +69,6 @@ def phase_vocoder(
     rate: Optional[float] = None,
     t_out: Optional[npt.ArrayLike] = None,
     kind: Literal['linear'] = 'linear',
-    hop_length: Optional[int] = None,
-    n_fft: Optional[int] = None,
 ) -> NDArray[np.complex128]:
     """Phase-vocoder time stretch of an STFT.
 
@@ -82,9 +76,6 @@ def phase_vocoder(
         D: complex ``(n_bins, n_frames)`` or ``(channels, n_bins, n_frames)``.
         rate: Speed-up factor (exactly one of ``rate`` / ``t_out``).
         t_out: Fractional output frame positions in ``[0, n_frames)``.
-        hop_length: Deprecated and unused; accepted with a ``FutureWarning``
-            when given.
-        n_fft: Deprecated and unused, as ``hop_length``.
         kind: Must be ``"linear"``.
 
     Returns:
@@ -388,7 +379,6 @@ def griffinlim(
     momentum: float = 0.99,
     init: Optional[Literal['random']] = 'random',
     rng: _RngLike = 0,
-    random_state: _RngLike = None,
 ) -> NDArray[Any]: ...
 @overload
 def griffinlim(  # type: ignore[overload-overlap]
@@ -406,7 +396,6 @@ def griffinlim(  # type: ignore[overload-overlap]
     momentum: float = 0.99,
     init: Optional[Literal['random']] = 'random',
     rng: _RngLike = 0,
-    random_state: _RngLike = None,
 ) -> NDArray[np.float32]: ...
 @overload
 def griffinlim(
@@ -424,7 +413,6 @@ def griffinlim(
     momentum: float = 0.99,
     init: Optional[Literal['random']] = 'random',
     rng: _RngLike = 0,
-    random_state: _RngLike = None,
 ) -> NDArray[np.float64]:
     """Fast Griffin-Lim phase reconstruction from an STFT magnitude.
 

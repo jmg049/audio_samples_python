@@ -420,7 +420,6 @@ def test_clicks_fixture(fx, sr):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.filterwarnings("ignore:The `(hop_length|n_fft)` parameter is deprecated:FutureWarning")
 def test_against_librosa_directly(sr):
     librosa = pytest.importorskip("librosa")
     x = fixture_signal("notes")

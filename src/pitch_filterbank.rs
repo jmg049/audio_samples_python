@@ -258,7 +258,7 @@ pub fn iirt<'py>(
     let rate = crate::args::sample_rate_u32(sr)?;
     with_precision!(precision_of(y), |F| {
         let (s, nd) = signal2::<F>(y, "y")?;
-        let view = s.view();
+        let view = s.view()?;
         let out = py
             .detach(|| pf::iirt(view, rate, &cfg))
             .map_err(audio_err_to_py)?;

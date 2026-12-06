@@ -1,1 +1,4 @@
 doc-valid-idents = ["NumPy", "SciPy", "MathJax", "MyST", "PyTorch", "DLPack", ".."]
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

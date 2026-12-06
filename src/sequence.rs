@@ -189,15 +189,19 @@ pub fn dtw<'py>(
             (Some(x), Some(y), None) => {
                 let x = matrix::<F>(x, "X")?;
                 let y = matrix::<F>(y, "Y")?;
-                let (xv, yv) = (x.view(), y.view());
+                let (xv, yv) = (x.view()?, y.view()?);
                 py.detach(|| seq::dtw(xv, yv, &cfg))
             }
             (_, _, Some(c)) => {
                 let c = matrix2::<F>(c, "C")?;
-                let cv = c.view();
+                let cv = c.view()?;
                 py.detach(|| seq::dtw_with_cost(cv, &cfg))
             }
-            _ => unreachable!("argument combination checked above"),
+            _ => {
+                return Err(PyValueError::new_err(
+                    "dtw: pass either both X and Y, or C (and not both)",
+                ));
+            }
         }
         .map_err(audio_err_to_py)?;
         (res.cost.into_pyarray(py).into_any(), res.path, res.steps)
@@ -216,10 +220,9 @@ pub fn dtw<'py>(
                 .into_any(),
         );
     }
-    if out.len() == 1 {
-        Ok(out.pop().expect("one element"))
-    } else {
-        Ok(PyTuple::new(py, out)?.into_any())
+    match <[_; 1]>::try_from(out) {
+        Ok([only]) => Ok(only),
+        Err(out) => Ok(PyTuple::new(py, out)?.into_any()),
     }
 }
 
@@ -322,8 +325,8 @@ pub fn viterbi<'py>(
         let trans = matrix2::<F>(transition, "transition")?;
         let p_init = opt_vec::<F>(p_init, "p_init")?;
         let r = seq::viterbi(
-            prob.view(),
-            trans.view(),
+            prob.view()?,
+            trans.view()?,
             p_init.as_ref().map(|a| a.view()),
             transition_min_prob,
         )
@@ -368,8 +371,8 @@ pub fn viterbi_discriminative<'py>(
         let p_state = opt_vec::<F>(p_state, "p_state")?;
         let p_init = opt_vec::<F>(p_init, "p_init")?;
         let r = seq::viterbi_discriminative(
-            prob.view(),
-            trans.view(),
+            prob.view()?,
+            trans.view()?,
             p_state.as_ref().map(|a| a.view()),
             p_init.as_ref().map(|a| a.view()),
             transition_min_prob,
@@ -473,16 +476,19 @@ fn viterbi_binary_typed<'py, F: PyFloat>(
     } = decode;
     let one_d = is_one_d(prob, "prob")?;
     let prob = matrix::<F>(prob, "prob")?;
-    let n_states = prob.view().nrows();
+    let n_states = prob.view()?.nrows();
     let t = float_array_as::<F>(transition, "transition")?;
     let t = t.as_array();
     let t3 = match t.ndim() {
         2 => t
             .into_dimensionality::<Ix2>()
-            .expect("2-D")
+            .map_err(|e| value_err("transition", e))?
             .insert_axis(Axis(0))
             .to_owned(),
-        3 => t.into_dimensionality::<Ix3>().expect("3-D").to_owned(),
+        3 => t
+            .into_dimensionality::<Ix3>()
+            .map_err(|e| value_err("transition", e))?
+            .to_owned(),
         n => {
             return Err(value_err(
                 "transition",
@@ -502,7 +508,7 @@ fn viterbi_binary_typed<'py, F: PyFloat>(
     // The states are decoded as bool and converted only if another dtype was
     // asked for.
     let r = seq::viterbi_binary(
-        prob.view(),
+        prob.view()?,
         t3.view(),
         p_state.as_ref().map(|a| a.view()),
         p_init.as_ref().map(|a| a.view()),
@@ -706,7 +712,7 @@ pub fn rqa<'py>(
     };
     let (score, path) = with_precision!(precision_of(sim), |F| {
         let sim = matrix2::<F>(sim, "sim")?;
-        let r = seq::rqa(sim.view(), &cfg).map_err(audio_err_to_py)?;
+        let r = seq::rqa(sim.view()?, &cfg).map_err(audio_err_to_py)?;
         (r.score.into_pyarray(py).into_any(), r.path)
     });
     if backtrack {
@@ -751,11 +757,16 @@ pub fn parse_bandwidth(obj: Option<&Bound<'_, PyAny>>) -> PyResult<Bandwidth> {
     }
     let a = f64_array(obj, "bandwidth")?;
     match a.ndim() {
-        0 => Ok(Bandwidth::Scalar(*a.as_array().iter().next().expect("0-d"))),
+        0 => a
+            .as_array()
+            .iter()
+            .next()
+            .map(|&v| Bandwidth::Scalar(v))
+            .ok_or_else(|| value_err("bandwidth", "expected a value, got an empty array")),
         2 => Ok(Bandwidth::Matrix(
             a.as_array()
                 .into_dimensionality::<Ix2>()
-                .expect("2-D")
+                .map_err(|e| value_err("bandwidth", e))?
                 .to_owned(),
         )),
         n => Err(value_err(
@@ -877,10 +888,10 @@ pub fn recurrence_matrix<'py>(
     with_precision!(precision_of(data), |F| {
         let data = matrix::<F>(data, "data")?;
         if mode == RecurrenceMode::Connectivity {
-            let r = seq::recurrence_matrix(data.view(), &cfg).map_err(audio_err_to_py)?;
+            let r = seq::recurrence_matrix(data.view()?, &cfg).map_err(audio_err_to_py)?;
             return Ok(r.into_pyarray(py).into_any());
         }
-        let r = seq::recurrence_matrix_weighted(data.view(), &cfg).map_err(audio_err_to_py)?;
+        let r = seq::recurrence_matrix_weighted(data.view()?, &cfg).map_err(audio_err_to_py)?;
         Ok(similarity_out(py, r, mode))
     })
 }
@@ -940,11 +951,11 @@ pub fn cross_similarity<'py>(
         let data = matrix::<F>(data, "data")?;
         let data_ref = matrix::<F>(data_ref, "data_ref")?;
         if mode == RecurrenceMode::Connectivity {
-            let r = seq::cross_similarity(data.view(), data_ref.view(), &cfg)
+            let r = seq::cross_similarity(data.view()?, data_ref.view()?, &cfg)
                 .map_err(audio_err_to_py)?;
             return Ok(r.into_pyarray(py).into_any());
         }
-        let r = seq::cross_similarity_weighted(data.view(), data_ref.view(), &cfg)
+        let r = seq::cross_similarity_weighted(data.view()?, data_ref.view()?, &cfg)
             .map_err(audio_err_to_py)?;
         Ok(similarity_out(py, r, mode))
     })
@@ -992,11 +1003,11 @@ pub fn recurrence_to_lag<'py>(
         let m = matrix2::<F>(rec, "rec")?;
         // axis=0 is the axis=-1 transform of the transpose, transposed back.
         let lag = if rows_are_time {
-            seq::recurrence_to_lag(m.view().t(), pad)
+            seq::recurrence_to_lag(m.view()?.t(), pad)
                 .map_err(audio_err_to_py)?
                 .reversed_axes()
         } else {
-            seq::recurrence_to_lag(m.view(), pad).map_err(audio_err_to_py)?
+            seq::recurrence_to_lag(m.view()?, pad).map_err(audio_err_to_py)?
         };
         Ok(bool_or_float(py, lag, is_bool))
     })
@@ -1036,11 +1047,11 @@ pub fn lag_to_recurrence<'py>(
     with_precision!(prec, |F| {
         let m = matrix2::<F>(lag, "lag")?;
         let rec = if rows_are_time {
-            seq::lag_to_recurrence(m.view().t())
+            seq::lag_to_recurrence(m.view()?.t())
                 .map_err(audio_err_to_py)?
                 .reversed_axes()
         } else {
-            seq::lag_to_recurrence(m.view()).map_err(audio_err_to_py)?
+            seq::lag_to_recurrence(m.view()?).map_err(audio_err_to_py)?
         };
         Ok(bool_or_float(py, rec, is_bool))
     })
@@ -1173,7 +1184,7 @@ pub fn sync<'py>(
             return Ok(out.into_pyarray(py).into_any());
         }
         let x = float_array_as::<F>(data, "data")?;
-        let f = aggregate.expect("custom aggregate present");
+        let f = aggregate.ok_or_else(|| value_err("aggregate", "expected a name or a callable"))?;
         let kwargs = PyDict::new(py);
         kwargs.set_item("axis", -1)?;
         let mut first_err: Option<PyErr> = None;

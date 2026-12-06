@@ -11,6 +11,13 @@ has the full detail.
 
 ## [Unreleased]
 
+- **No panics in the bindings.** Library code no longer uses `unwrap`, `expect`, `unreachable!` or
+  `panic!`, and clippy denies them outside tests. Cases that were assertions on shapes and
+  sample types are `ValueError` or `TypeError`.
+- `a + b`, `a - b` and `a * b` between two float audio no longer raise `PanicException` when one
+  was made from a NumPy array and the other by the library (for example `sine_wave`); they
+  compute the result from both buffers without copying either. Audio of different shapes or
+  channel layouts raises `ValueError`.
 - `audio_samples.types.WindowType` is the same class as `audio_samples.WindowType` (the
   spectrograms window class). It was a second class that no function accepted.
 - `AudioSamples.onset_strength`, `onset_strength_multi` and `forms.onset_strength` take

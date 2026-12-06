@@ -86,7 +86,7 @@ pub fn stft<'py>(
             1 => {
                 let y2 = y
                     .into_dimensionality::<Ix1>()
-                    .expect("1-D")
+                    .map_err(|e| value_err("y", e))?
                     .insert_axis(Axis(0));
                 let s = py
                     .detach(|| spectrum::stft(y2, &cfg))
@@ -94,7 +94,9 @@ pub fn stft<'py>(
                 Ok(s.index_axis_move(Axis(0), 0).into_pyarray(py).into_any())
             }
             2 => {
-                let y2 = y.into_dimensionality::<Ix2>().expect("2-D");
+                let y2 = y
+                    .into_dimensionality::<Ix2>()
+                    .map_err(|e| value_err("y", e))?;
                 let s = py
                     .detach(|| spectrum::stft(y2, &cfg))
                     .map_err(audio_err_to_py)?;
@@ -174,14 +176,16 @@ pub fn istft<'py>(
         if ndim == 2 {
             let d3 = d
                 .into_dimensionality::<Ix2>()
-                .expect("2-D")
+                .map_err(|e| value_err("stft_matrix", e))?
                 .insert_axis(Axis(0));
             let y = py
                 .detach(|| spectrum::istft(d3, &cfg, length))
                 .map_err(audio_err_to_py)?;
             Ok(y.index_axis_move(Axis(0), 0).into_pyarray(py).into_any())
         } else {
-            let d3 = d.into_dimensionality::<Ix3>().expect("3-D");
+            let d3 = d
+                .into_dimensionality::<Ix3>()
+                .map_err(|e| value_err("stft_matrix", e))?;
             let y = py
                 .detach(|| spectrum::istft(d3, &cfg, length))
                 .map_err(audio_err_to_py)?;
@@ -733,7 +737,7 @@ pub fn frame<'py>(
                 // SAFETY: the GIL is held for the lifetime of `data`, so no
                 // Python code can resize or free the array meanwhile; the
                 // slice is only read.
-                let data = unsafe { arr.as_slice() }.expect("contiguous");
+                let data = unsafe { arr.as_slice() }?;
                 return if copy {
                     let out =
                         spectrum::frame(data, frame_length, hop_length).map_err(audio_err_to_py)?;
@@ -756,7 +760,7 @@ pub fn frame<'py>(
             let c = a.as_array().to_owned().into_pyarray(py);
             c.readonly()
         };
-        let data = contiguous.as_slice().expect("contiguous");
+        let data = contiguous.as_slice()?;
         if copy {
             let out = spectrum::frame(data, frame_length, hop_length).map_err(audio_err_to_py)?;
             return Ok(out.into_pyarray(py).into_any());
@@ -826,9 +830,11 @@ pub fn melspectrogram_from_spectrogram<'py>(
         let s3 = match ndim {
             2 => s
                 .into_dimensionality::<Ix2>()
-                .expect("2-D")
+                .map_err(|e| value_err("S", e))?
                 .insert_axis(Axis(0)),
-            3 => s.into_dimensionality::<Ix3>().expect("3-D"),
+            3 => s
+                .into_dimensionality::<Ix3>()
+                .map_err(|e| value_err("S", e))?,
             n => {
                 return Err(value_err(
                     "S",

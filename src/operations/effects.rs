@@ -686,7 +686,7 @@ impl PyAudioSamples {
             .flat_map(|&(a, b)| [size_i64(a), size_i64(b)])
             .collect();
         Ok(Array2::from_shape_vec((iv.len(), 2), flat)
-            .expect("two values per interval")
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?
             .into_pyarray(py))
     }
 

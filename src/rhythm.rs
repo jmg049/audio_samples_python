@@ -317,10 +317,14 @@ pub fn rows<'a, F: FloatElement>(
         1 => Ok((
             a.insert_axis(Axis(0))
                 .into_dimensionality::<Ix2>()
-                .expect("2-D"),
+                .map_err(|e| value_err(name, e))?,
             true,
         )),
-        2 => Ok((a.into_dimensionality::<Ix2>().expect("2-D"), false)),
+        2 => Ok((
+            a.into_dimensionality::<Ix2>()
+                .map_err(|e| value_err(name, e))?,
+            false,
+        )),
         n => Err(value_err(
             name,
             format!("expected shape (n,) or (channels, n), got {n} dimensions"),
@@ -391,10 +395,14 @@ fn lift3<'a, T>(
         2 => Ok((
             a.insert_axis(Axis(0))
                 .into_dimensionality::<Ix3>()
-                .expect("3-D"),
+                .map_err(|e| value_err(name, e))?,
             true,
         )),
-        3 => Ok((a.into_dimensionality::<Ix3>().expect("3-D"), false)),
+        3 => Ok((
+            a.into_dimensionality::<Ix3>()
+                .map_err(|e| value_err(name, e))?,
+            false,
+        )),
         n => Err(value_err(
             name,
             format!(

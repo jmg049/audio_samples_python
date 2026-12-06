@@ -82,7 +82,7 @@ pub fn mel_to_stft<'py>(
     let py = M.py();
     with_precision!(precision_of(M), |F| {
         let (m, nd) = spec3::<F>(M, "M")?;
-        let view = m.view();
+        let view = m.view()?;
         let cfg = mel_inversion(view.dim().1, sr, n_fft, power, fmin, fmax, htk, norm)?;
         let out = py
             .detach(|| inv::mel_to_stft(view, &cfg))
@@ -180,7 +180,7 @@ pub fn mel_to_audio<'py>(
     )?;
     with_precision!(precision_of(M), |F| {
         let (m, nd) = spec3::<F>(M, "M")?;
-        let view = m.view();
+        let view = m.view()?;
         let cfg = mel_inversion(view.dim().1, sr, n_fft, power, fmin, fmax, htk, norm)?;
         let y = py
             .detach(|| inv::mel_to_audio(view, &cfg, &gl))
@@ -237,7 +237,7 @@ pub fn mfcc_to_mel<'py>(
     let cfg = mfcc_inversion(n_mels, dct_type, norm, r#ref, lifter)?;
     with_precision!(precision_of(mfcc), |F| {
         let (m, nd) = spec3::<F>(mfcc, "mfcc")?;
-        let view = m.view();
+        let view = m.view()?;
         let out = py
             .detach(|| inv::mfcc_to_mel(view, &cfg))
             .map_err(audio_err_to_py)?;
@@ -313,7 +313,7 @@ pub fn mfcc_to_audio<'py>(
     )?;
     with_precision!(precision_of(mfcc), |F| {
         let (m, nd) = spec3::<F>(mfcc, "mfcc")?;
-        let view = m.view();
+        let view = m.view()?;
         let y = py
             .detach(|| inv::mfcc_to_audio(view, &m_cfg, &cfg, &gl))
             .map_err(audio_err_to_py)?;

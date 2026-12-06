@@ -189,7 +189,7 @@ impl PyAudioSamples {
                     }
                     let view = view
                         .into_dimensionality::<Ix3>()
-                        .expect("three dimensions")
+                        .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?
                         .slice_move(ndarray::s![.., .., ..frames]);
                     py.detach(|| audio.stft_matrix_into(&cfg, view))
                         .map_err(audio_err_to_py)?;

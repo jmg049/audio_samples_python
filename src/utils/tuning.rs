@@ -148,7 +148,7 @@ pub fn cqt_frequencies(
     // SAFETY: the array was just created and is not shared yet, so nothing
     // else can borrow it. Writing without a NumPy borrow avoids an entry in
     // rust-numpy's borrow table (an allocation per call).
-    let slice = unsafe { out.as_slice_mut() }.expect("a new array is contiguous");
+    let slice = unsafe { out.as_slice_mut() }?;
     audio_math::cqt_frequencies_into(slice, fmin, bpo, tuning);
     Ok(out)
 }
@@ -228,7 +228,7 @@ pub fn key_to_degrees<'py>(py: Python<'py>, key: &str) -> PyResult<Bound<'py, Py
     // owner object per call.
     let out = PyArray1::<i64>::zeros(py, d.len(), false);
     // SAFETY: the array was just created and is not shared yet.
-    let slice = unsafe { out.as_slice_mut() }.expect("a new array is contiguous");
+    let slice = unsafe { out.as_slice_mut() }?;
     for (o, &x) in slice.iter_mut().zip(d.iter()) {
         *o = i64::from(x);
     }

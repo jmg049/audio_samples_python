@@ -13,7 +13,7 @@ use audio_samples::operations::pitch_tracking::{SalienceAggregate, UnvoicedFill}
 use audio_samples::operations::tonal::PiptrackReference;
 use ndarray::{ArrayD, Axis, Ix2, Ix3};
 use numpy::{IntoPyArray, PyUntypedArrayMethods};
-use pyo3::exceptions::PyTypeError;
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyString;
 
@@ -276,20 +276,22 @@ pub struct ChannelView<'py, F: numpy::Element, D> {
 }
 
 impl<F: numpy::Element, D: ndarray::Dimension> ChannelView<'_, F, D> {
-    /// The data as a `D`-dimensional view (channel axis first).
-    pub(crate) fn view(&self) -> ndarray::ArrayView<'_, F, D> {
+    /// The data as a `D`-dimensional view (channel axis first). `channel_view`
+    /// checked the dimension, so the error is not reachable for a view it made.
+    pub(crate) fn view(&self) -> PyResult<ndarray::ArrayView<'_, F, D>> {
         let v = self.arr.as_array();
-        let v = if v.ndim() + 1 == D::NDIM.expect("fixed dimension") {
+        let v = if D::NDIM.is_some_and(|n| v.ndim() + 1 == n) {
             v.insert_axis(Axis(0))
         } else {
             v
         };
-        v.into_dimensionality::<D>().expect("ndim checked")
+        v.into_dimensionality::<D>()
+            .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
     /// Shape of [`Self::view`].
-    pub(crate) fn dim(&self) -> D::Pattern {
-        self.view().dim()
+    pub(crate) fn dim(&self) -> PyResult<D::Pattern> {
+        Ok(self.view()?.dim())
     }
 }
 
@@ -305,7 +307,7 @@ pub fn channel_view<'py, F: crate::args::FloatElement, D: ndarray::Dimension>(
 ) -> PyResult<(ChannelView<'py, F, D>, usize)> {
     let arr = crate::args::float_array_as::<F>(obj, name)?;
     let nd = arr.ndim();
-    let full = D::NDIM.expect("fixed dimension");
+    let full = D::NDIM.ok_or_else(|| value_err(name, "expected an array of fixed dimension"))?;
     if !(nd == full || (lift && nd + 1 == full)) {
         return Err(value_err(
             name,
@@ -426,11 +428,11 @@ pub fn freq3<'a, F: crate::args::FloatElement>(
 ) -> PyResult<ndarray::ArrayView3<'a, F>> {
     let view = freq.as_array();
     match view.ndim() {
-        2 => Ok(view
+        2 => view
             .insert_axis(ndarray::Axis(0))
             .into_dimensionality()
-            .expect("3-D")),
-        3 => Ok(view.into_dimensionality().expect("3-D")),
+            .map_err(|e| value_err("freq", e)),
+        3 => view.into_dimensionality().map_err(|e| value_err("freq", e)),
         n => Err(value_err(
             "freq",
             format!("expected 1, 2 or 3 dimensions, got {n}"),

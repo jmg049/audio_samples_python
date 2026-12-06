@@ -325,3 +325,50 @@ class TestErrorHandling:
 
 if __name__ == "__main__":
     pytest.main([__file__])
+
+
+class TestAudioWithAudioBackings:
+    """`a + b` between audio made from NumPy arrays and audio made by the library."""
+
+    @staticmethod
+    def _pair(n=1000):
+        from_numpy = aus.AudioSamples.new_mono(np.ones(n, dtype=np.float32), 16000)
+        generated = aus.generation.sine_wave(440.0, n / 16000, sample_rate=16000)
+        assert len(from_numpy) == len(generated) == n
+        return from_numpy, generated
+
+    @pytest.mark.parametrize("op", ["add", "sub", "mul"])
+    def test_numpy_backed_with_generated(self, op):
+        import operator
+
+        func = getattr(operator, op)
+        from_numpy, generated = self._pair()
+        expected = func(from_numpy.to_numpy(), generated.to_numpy())
+        np.testing.assert_allclose(func(from_numpy, generated).to_numpy(), expected)
+        np.testing.assert_allclose(func(generated, from_numpy).to_numpy(), expected * (
+            -1 if op == "sub" else 1
+        ))
+
+    def test_multichannel_backings(self):
+        data = np.full((2, 500), 0.25, dtype=np.float32)
+        from_numpy = aus.AudioSamples.new_multi(data, 8000)
+        generated = aus.generation.sine_wave(440.0, 500 / 8000, sample_rate=8000)
+        stereo = aus.AudioSamples.new_multi(
+            np.stack([generated.to_numpy(), generated.to_numpy()]), 8000
+        )
+        total = from_numpy + stereo
+        np.testing.assert_allclose(total.to_numpy(), data + stereo.to_numpy())
+
+    def test_mono_with_multichannel_raises(self):
+        mono = aus.AudioSamples.new_mono(np.ones(100, dtype=np.float32), 8000)
+        multi = aus.AudioSamples.new_multi(np.ones((2, 100), dtype=np.float32), 8000)
+        with pytest.raises(ValueError):
+            mono + multi
+        with pytest.raises(ValueError):
+            multi * mono
+
+    def test_different_lengths_raise(self):
+        a = aus.AudioSamples.new_mono(np.ones(100, dtype=np.float32), 8000)
+        b = aus.AudioSamples.new_mono(np.ones(101, dtype=np.float32), 8000)
+        with pytest.raises(ValueError):
+            a - b

@@ -2,7 +2,7 @@
 
 Huge or out-of-range integers raise ``ValueError`` naming the parameter (never
 pyo3's ``OverflowError``, a ``PanicException`` or a process abort on a failed
-allocation); the ``hpss(stft_params=)`` alias; stub and submodule contents;
+allocation); the required ``config`` of ``hpss``; stub and submodule contents;
 keyword arguments accepted in librosa's spelling.
 """
 
@@ -122,17 +122,14 @@ def test_clicks_far_time_is_value_error():
             effects.clicks(times=[t], sr=22050)
 
 
-def test_hpss_stft_params_keyword_is_a_deprecated_alias():
+def test_hpss_config_is_required():
     a = aus.AudioSamples.new_mono(Y, sample_rate=22050)
     p = aus.spectrograms.StftParams(1024, 256, aus.spectrograms.WindowType.hanning, True)
     h_pos, p_pos = a.hpss(p)
-    with pytest.warns(DeprecationWarning, match="stft_params"):
-        h_alias, p_alias = a.hpss(stft_params=p, median_filter_harmonic=17)
-    np.testing.assert_array_equal(h_alias.to_numpy(), h_pos.to_numpy())
-    np.testing.assert_array_equal(p_alias.to_numpy(), p_pos.to_numpy())
-    with pytest.raises(TypeError, match="not both"):
-        a.hpss(p, stft_params=p)
-    with pytest.raises(TypeError, match="missing"):
+    h_kw, p_kw = a.hpss(config=p, median_filter_harmonic=17)
+    np.testing.assert_array_equal(h_kw.to_numpy(), h_pos.to_numpy())
+    np.testing.assert_array_equal(p_kw.to_numpy(), p_pos.to_numpy())
+    with pytest.raises(TypeError, match="config"):
         a.hpss()
 
 
@@ -184,16 +181,6 @@ def test_window_sumsquare_norm_matches_librosa(norm):
     ref = librosa.filters.window_sumsquare(**kw, dtype=np.float64)
     # Same window, same normalisation; only summation-order round-off.
     np.testing.assert_allclose(ours, ref, rtol=0, atol=1e-15)
-
-
-def test_phase_vocoder_accepts_deprecated_keywords():
-    D = spectral.stft(Y, n_fft=512)
-    ref = effects.phase_vocoder(D, rate=1.5)
-    with pytest.warns(FutureWarning, match="hop_length"):
-        out = effects.phase_vocoder(D, rate=1.5, hop_length=128)
-    np.testing.assert_array_equal(out, ref)
-    with pytest.warns(FutureWarning, match="n_fft"):
-        effects.phase_vocoder(D, rate=1.5, n_fft=512)
 
 
 def test_times_like_axis_and_sr_alias():

@@ -14,8 +14,6 @@ use crate::{
     PyAudioDataInner, PyAudioSamples, TypedAudioSamples, audio_err_to_py, dispatch_with_view,
     nzu_or_err, types::PyPsd,
 };
-use audio_samples::StandardSample;
-use numpy::Element;
 
 #[pymethods]
 impl PyAudioSamples {
@@ -572,7 +570,7 @@ fn convolve_or_deconvolve(
         op: ConvOp,
     ) -> PyResult<PyAudioSamples>
     where
-        T: StandardSample + Element,
+        T: crate::PySample,
     {
         // Materialise both views as owned 'static buffers so the borrowed view
         // lifetimes do not entangle the 'static result of convolve/deconvolve.

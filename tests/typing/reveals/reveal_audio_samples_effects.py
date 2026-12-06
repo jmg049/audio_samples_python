@@ -36,14 +36,14 @@ from audio_samples.effects import (
 _T = TypeVar("_T", bound=np.generic)
 
 
-def r_phase_vocoder__1(D: NDArray[_UnknownDtype], *, rate: Optional[float], t_out: Optional[npt.ArrayLike], kind: Literal['linear'], hop_length: Optional[int], n_fft: Optional[int]) -> None:
-    reveal_type(phase_vocoder(D, rate=rate, t_out=t_out, kind=kind, hop_length=hop_length, n_fft=n_fft))
+def r_phase_vocoder__1(D: NDArray[_UnknownDtype], *, rate: Optional[float], t_out: Optional[npt.ArrayLike], kind: Literal['linear']) -> None:
+    reveal_type(phase_vocoder(D, rate=rate, t_out=t_out, kind=kind))
 
-def r_phase_vocoder__2(D: _SingleArray, *, rate: Optional[float], t_out: Optional[npt.ArrayLike], kind: Literal['linear'], hop_length: Optional[int], n_fft: Optional[int]) -> None:
-    reveal_type(phase_vocoder(D, rate=rate, t_out=t_out, kind=kind, hop_length=hop_length, n_fft=n_fft))
+def r_phase_vocoder__2(D: _SingleArray, *, rate: Optional[float], t_out: Optional[npt.ArrayLike], kind: Literal['linear']) -> None:
+    reveal_type(phase_vocoder(D, rate=rate, t_out=t_out, kind=kind))
 
-def r_phase_vocoder__3(D: npt.ArrayLike, *, rate: Optional[float], t_out: Optional[npt.ArrayLike], kind: Literal['linear'], hop_length: Optional[int], n_fft: Optional[int]) -> None:
-    reveal_type(phase_vocoder(D, rate=rate, t_out=t_out, kind=kind, hop_length=hop_length, n_fft=n_fft))
+def r_phase_vocoder__3(D: npt.ArrayLike, *, rate: Optional[float], t_out: Optional[npt.ArrayLike], kind: Literal['linear']) -> None:
+    reveal_type(phase_vocoder(D, rate=rate, t_out=t_out, kind=kind))
 
 def r_preemphasis__1(y: NDArray[_UnknownDtype], *, coef: float, zi: Optional[npt.ArrayLike], return_zf: Literal[False]) -> None:
     reveal_type(preemphasis(y, coef=coef, zi=zi, return_zf=return_zf))
@@ -120,14 +120,14 @@ def r_nn_filter__2(S: _SingleArray, *, rec: Optional[npt.ArrayLike], aggregate: 
 def r_nn_filter__3(S: npt.ArrayLike, *, rec: Optional[npt.ArrayLike], aggregate: Optional[Union[Callable[..., Any], Literal['mean', 'median', 'average', 'max', 'min', 'sum']]], axis: int, **kwargs: Any) -> None:
     reveal_type(nn_filter(S, rec=rec, aggregate=aggregate, axis=axis, **kwargs))
 
-def r_griffinlim__1(S: NDArray[_UnknownDtype], *, n_iter: int, hop_length: Optional[int], win_length: Optional[int], n_fft: Optional[int], window: _WindowSpec, center: bool, dtype: Any, length: Optional[int], pad_mode: _PadMode, momentum: float, init: Optional[Literal['random']], rng: _RngLike, random_state: _RngLike) -> None:
-    reveal_type(griffinlim(S, n_iter=n_iter, hop_length=hop_length, win_length=win_length, n_fft=n_fft, window=window, center=center, dtype=dtype, length=length, pad_mode=pad_mode, momentum=momentum, init=init, rng=rng, random_state=random_state))
+def r_griffinlim__1(S: NDArray[_UnknownDtype], *, n_iter: int, hop_length: Optional[int], win_length: Optional[int], n_fft: Optional[int], window: _WindowSpec, center: bool, dtype: Any, length: Optional[int], pad_mode: _PadMode, momentum: float, init: Optional[Literal['random']], rng: _RngLike) -> None:
+    reveal_type(griffinlim(S, n_iter=n_iter, hop_length=hop_length, win_length=win_length, n_fft=n_fft, window=window, center=center, dtype=dtype, length=length, pad_mode=pad_mode, momentum=momentum, init=init, rng=rng))
 
-def r_griffinlim__2(S: _SingleArray, *, n_iter: int, hop_length: Optional[int], win_length: Optional[int], n_fft: Optional[int], window: _WindowSpec, center: bool, dtype: Any, length: Optional[int], pad_mode: _PadMode, momentum: float, init: Optional[Literal['random']], rng: _RngLike, random_state: _RngLike) -> None:
-    reveal_type(griffinlim(S, n_iter=n_iter, hop_length=hop_length, win_length=win_length, n_fft=n_fft, window=window, center=center, dtype=dtype, length=length, pad_mode=pad_mode, momentum=momentum, init=init, rng=rng, random_state=random_state))
+def r_griffinlim__2(S: _SingleArray, *, n_iter: int, hop_length: Optional[int], win_length: Optional[int], n_fft: Optional[int], window: _WindowSpec, center: bool, dtype: Any, length: Optional[int], pad_mode: _PadMode, momentum: float, init: Optional[Literal['random']], rng: _RngLike) -> None:
+    reveal_type(griffinlim(S, n_iter=n_iter, hop_length=hop_length, win_length=win_length, n_fft=n_fft, window=window, center=center, dtype=dtype, length=length, pad_mode=pad_mode, momentum=momentum, init=init, rng=rng))
 
-def r_griffinlim__3(S: npt.ArrayLike, *, n_iter: int, hop_length: Optional[int], win_length: Optional[int], n_fft: Optional[int], window: _WindowSpec, center: bool, dtype: Any, length: Optional[int], pad_mode: _PadMode, momentum: float, init: Optional[Literal['random']], rng: _RngLike, random_state: _RngLike) -> None:
-    reveal_type(griffinlim(S, n_iter=n_iter, hop_length=hop_length, win_length=win_length, n_fft=n_fft, window=window, center=center, dtype=dtype, length=length, pad_mode=pad_mode, momentum=momentum, init=init, rng=rng, random_state=random_state))
+def r_griffinlim__3(S: npt.ArrayLike, *, n_iter: int, hop_length: Optional[int], win_length: Optional[int], n_fft: Optional[int], window: _WindowSpec, center: bool, dtype: Any, length: Optional[int], pad_mode: _PadMode, momentum: float, init: Optional[Literal['random']], rng: _RngLike) -> None:
+    reveal_type(griffinlim(S, n_iter=n_iter, hop_length=hop_length, win_length=win_length, n_fft=n_fft, window=window, center=center, dtype=dtype, length=length, pad_mode=pad_mode, momentum=momentum, init=init, rng=rng))
 
 def r_lpc__1(y: NDArray[_UnknownDtype], *, order: int, axis: int) -> None:
     reveal_type(lpc(y, order=order, axis=axis))

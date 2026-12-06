@@ -21,7 +21,7 @@ impl PyAudioSamples {
     fn amplitude_envelope<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         dispatch_with_view!(self, py, |audio| {
             let result = audio.amplitude_envelope();
-            Ok(ndresult_to_numpy(py, result))
+            ndresult_to_numpy(py, result)
         })
     }
 
@@ -51,7 +51,7 @@ impl PyAudioSamples {
             let window_size_nz = nzu_or_err(window_size)?;
             let hop_size_nz = nzu_or_err(hop_size)?;
             let result = audio.rms_envelope(window_size_nz, hop_size_nz);
-            Ok(ndresult_to_numpy(py, result))
+            ndresult_to_numpy(py, result)
         })
     }
 
@@ -79,7 +79,10 @@ impl PyAudioSamples {
         let follower = follower.borrow().clone();
         dispatch_with_view!(self, py, |audio| {
             let (attack, decay) = audio.attack_decay_envelope(&follower.inner, method.inner);
-            Ok((ndresult_to_numpy(py, attack), ndresult_to_numpy(py, decay)))
+            Ok((
+                ndresult_to_numpy(py, attack)?,
+                ndresult_to_numpy(py, decay)?,
+            ))
         })
     }
 
@@ -96,7 +99,7 @@ impl PyAudioSamples {
     fn analytic_envelope<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         dispatch_with_view!(self, py, |audio| {
             let result = audio.analytic_envelope();
-            Ok(ndresult_to_numpy(py, result))
+            ndresult_to_numpy(py, result)
         })
     }
 
@@ -126,7 +129,7 @@ impl PyAudioSamples {
             let window_size_nz = nzu_or_err(window_size)?;
             let hop_size_nz = nzu_or_err(hop_size)?;
             let result = audio.moving_average_envelope(window_size_nz, hop_size_nz);
-            Ok(ndresult_to_numpy(py, result))
+            ndresult_to_numpy(py, result)
         })
     }
 }

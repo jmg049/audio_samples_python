@@ -413,8 +413,7 @@ Core: spectral representations
    * - ``phase_vocoder``
      - ``effects.phase_vocoder``
      - equivalent
-     - The deprecated ``hop_length`` / ``n_fft`` are accepted with a
-       ``FutureWarning`` and unused, as in librosa 1.0
+     - Without librosa's unused ``hop_length`` / ``n_fft``
    * - ``griffinlim``
      - ``effects.griffinlim``, ``AudioSamples.griffinlim_audio`` (static)
      - with differences
@@ -1630,8 +1629,8 @@ Randomness
   same seed (both are valid reconstructions). ``rng`` defaults to the seed 0,
   so repeated calls give the same output; ``rng=None`` draws a new seed on
   every call (librosa's default). A NumPy generator (or anything else
-  ``numpy.random.default_rng`` takes) as ``rng`` / ``random_state`` gives one
-  seed drawn from it, which advances it; its stream is not reproduced.
+  ``numpy.random.default_rng`` takes) as ``rng`` gives one seed drawn from it,
+  which advances it; its stream is not reproduced.
   ``init=None`` is deterministic and matches librosa to round-off.
 - ``griffinlim_cqt`` defaults to ``init=None``; ``init="random"`` draws its
   phases as ``griffinlim`` does.

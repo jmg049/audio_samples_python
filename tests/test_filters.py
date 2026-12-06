@@ -337,11 +337,6 @@ class TestSafety:
             with pytest.raises(UserWarning):
                 aus.AudioSamples.new_multi(frames_by_channels.copy(), FS)
 
-    def test_audio_frequency_response_is_deprecated(self, noise):
-        audio = aus.AudioSamples.new_mono(noise.copy(), FS)
-        with pytest.warns(DeprecationWarning):
-            audio.frequency_response([100.0, 1000.0])
-
 
 # MultiChannelSosFilter --------------------------------------------------------
 

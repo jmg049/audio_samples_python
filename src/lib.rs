@@ -82,11 +82,11 @@ use numpy::{
     ndarray::{Array1, Array2},
 };
 use pyo3::IntoPyObjectExt;
-use pyo3::exceptions::{PyTypeError, PyValueError};
+use pyo3::exceptions::{PyRuntimeError, PyTypeError, PyValueError};
 use pyo3::types::{PyAnyMethods, PyBool, PyDict, PyFloat, PyInt, PyList, PyTuple};
+use std::fmt::Display;
 use std::num::{NonZeroU32, NonZeroUsize};
 use std::ops::{Add, Mul, Sub};
-use std::{any::TypeId, fmt::Display};
 
 use pyo3::IntoPyObject;
 use pyo3::prelude::*;
@@ -120,14 +120,16 @@ pub(crate) fn nzu_or_err(n: usize) -> PyResult<NonZeroUsize> {
 ///
 /// `NdResult` can be either Mono (1D array) or `MultiChannel` (2D array).
 /// This function converts both to `PyArray`, using `PyAny` to handle the dynamic type.
-fn ndresult_to_numpy<T>(py: Python<'_>, result: NdResult<T>) -> Bound<'_, PyAny>
+fn ndresult_to_numpy<T>(py: Python<'_>, result: NdResult<T>) -> PyResult<Bound<'_, PyAny>>
 where
     T: StandardSample + Element,
 {
     match result {
-        NdResult::Mono(arr) => arr.into_pyarray(py).into_any(),
-        NdResult::MultiChannel(arr) => arr.into_pyarray(py).into_any(),
-        _ => unreachable!(),
+        NdResult::Mono(arr) => Ok(arr.into_pyarray(py).into_any()),
+        NdResult::MultiChannel(arr) => Ok(arr.into_pyarray(py).into_any()),
+        _ => Err(PyRuntimeError::new_err(
+            "the result has a channel layout this binding cannot return",
+        )),
     }
 }
 
@@ -934,370 +936,65 @@ pub(crate) struct PyAudioSamples {
 }
 
 impl PyAudioSamples {
+    /// `self <op> rhs` as new audio; see [`PyAudioDataInner::combine`] for the errors.
+    pub(crate) fn combine(&self, rhs: &Self, op: ElemOp, py: Python<'_>) -> PyResult<Self> {
+        Ok(Self {
+            inner: self.inner.combine(&rhs.inner, op, py)?,
+        })
+    }
+
     /// Creates a new mono audio samples container
-    ///
-    /// # Panics
-    ///
-    /// Panics if the sample type is not supported (i.e., not one of i16, I24, i32, f32, f64)
-    pub fn new_mono<T: StandardSample + Element>(arr: Array1<T>, sample_rate: NonZeroU32) -> Self {
+    pub fn new_mono<T: PySample>(arr: Array1<T>, sample_rate: NonZeroU32) -> Self {
         let backing = PyAudioBacking::OwnedMono(arr);
 
-        match TypeId::of::<T>() {
-            id if id == TypeId::of::<u8>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `u8`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::U8(typed),
-                }
-            }
-            id if id == TypeId::of::<i16>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `i16`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I16(typed),
-                }
-            }
-            id if id == TypeId::of::<I24>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `I24`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I24(typed),
-                }
-            }
-            id if id == TypeId::of::<i32>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `i32`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I32(typed),
-                }
-            }
-            id if id == TypeId::of::<f32>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `f32`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::F32(typed),
-                }
-            }
-            id if id == TypeId::of::<f64>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `f64`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::F64(typed),
-                }
-            }
-            _ => unreachable!("Unsupported audio sample type"),
+        Self {
+            inner: T::wrap(TypedAudioSamples {
+                backing,
+                sample_rate,
+                layout: ChannelLayout::NonInterleaved,
+            }),
         }
     }
 
     /// Creates a new multi-channel audio samples container
-    ///
-    /// # Panics
-    ///
-    /// Panics if the sample type is not supported (i.e., not one of i16, I24, i32, f32, f64)
-    pub fn new_multi<T: StandardSample + Element>(arr: Array2<T>, sample_rate: NonZeroU32) -> Self {
+    pub fn new_multi<T: PySample>(arr: Array2<T>, sample_rate: NonZeroU32) -> Self {
         let backing = PyAudioBacking::OwnedMulti(arr);
-        match TypeId::of::<T>() {
-            id if id == TypeId::of::<u8>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `u8`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::U8(typed),
-                }
-            }
-            id if id == TypeId::of::<i16>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `i16`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I16(typed),
-                }
-            }
-            id if id == TypeId::of::<I24>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `I24`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I24(typed),
-                }
-            }
-            id if id == TypeId::of::<i32>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `i32`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I32(typed),
-                }
-            }
-            id if id == TypeId::of::<f32>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `f32`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::F32(typed),
-                }
-            }
-            id if id == TypeId::of::<f64>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `f64`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::F64(typed),
-                }
-            }
-            _ => unreachable!("Unsupported audio sample type"),
+        Self {
+            inner: T::wrap(TypedAudioSamples {
+                backing,
+                sample_rate,
+                layout: ChannelLayout::NonInterleaved,
+            }),
         }
     }
 
     /// Creates a new mono audio samples container from a Python numpy array
-    ///
-    /// # Panics
-    ///
-    /// Panics if the sample type is not supported (i.e., not one of i16, I24, i32, f32, f64)
-    pub fn new_mono_from_python<T: StandardSample + Element>(
+    pub fn new_mono_from_python<T: PySample>(
         arr: Bound<'_, PyArray1<T>>,
         sample_rate: NonZeroU32,
     ) -> Self {
         let backing = PyAudioBacking::NumpyMono(arr.into());
-        match TypeId::of::<T>() {
-            id if id == TypeId::of::<u8>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `u8`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::U8(typed),
-                }
-            }
-            id if id == TypeId::of::<i16>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `i16`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I16(typed),
-                }
-            }
-            id if id == TypeId::of::<I24>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `I24`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I24(typed),
-                }
-            }
-            id if id == TypeId::of::<i32>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `i32`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I32(typed),
-                }
-            }
-            id if id == TypeId::of::<f32>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `f32`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::F32(typed),
-                }
-            }
-            id if id == TypeId::of::<f64>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `f64`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::F64(typed),
-                }
-            }
-            _ => unreachable!("Unsupported audio sample type"),
+        Self {
+            inner: T::wrap(TypedAudioSamples {
+                backing,
+                sample_rate,
+                layout: ChannelLayout::NonInterleaved,
+            }),
         }
     }
 
     /// Creates a new `PyAudioSamples` instance from a numpy 2D array (multi-channel audio)
-    ///
-    /// # Panics
-    ///
-    /// Panics if the sample type is not supported (i.e., not one of i16, I24, i32, f32, f64)
-    pub fn new_multi_from_python<T: StandardSample + Element>(
+    pub fn new_multi_from_python<T: PySample>(
         arr: Bound<'_, PyArray2<T>>,
         sample_rate: NonZeroU32,
     ) -> Self {
         let backing = PyAudioBacking::NumpyMulti(arr.into());
-        match TypeId::of::<T>() {
-            id if id == TypeId::of::<u8>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `u8`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::U8(typed),
-                }
-            }
-            id if id == TypeId::of::<i16>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `i16`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I16(typed),
-                }
-            }
-            id if id == TypeId::of::<I24>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `I24`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I24(typed),
-                }
-            }
-            id if id == TypeId::of::<i32>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `i32`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I32(typed),
-                }
-            }
-            id if id == TypeId::of::<f32>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `f32`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::F32(typed),
-                }
-            }
-            id if id == TypeId::of::<f64>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `f64`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::NonInterleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::F64(typed),
-                }
-            }
-            _ => unreachable!("Unsupported audio sample type"),
+        Self {
+            inner: T::wrap(TypedAudioSamples {
+                backing,
+                sample_rate,
+                layout: ChannelLayout::NonInterleaved,
+            }),
         }
     }
 
@@ -1310,95 +1007,17 @@ impl PyAudioSamples {
     ///
     /// * `arr` - `PyArray2` with Fortran layout where data is interleaved
     /// * `sample_rate` - Sample rate in Hz
-    ///
-    /// # Panics
-    ///
-    /// Panics if the sample type is not supported (i.e., not one of i16, I24, i32, f32, f64)
-    pub fn new_multi_from_python_interleaved<T: StandardSample + Element>(
+    pub fn new_multi_from_python_interleaved<T: PySample>(
         arr: Bound<'_, PyArray2<T>>,
         sample_rate: NonZeroU32,
     ) -> Self {
         let backing = PyAudioBacking::NumpyInterleaved(arr.into());
-        match TypeId::of::<T>() {
-            id if id == TypeId::of::<u8>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `u8`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::Interleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::U8(typed),
-                }
-            }
-            id if id == TypeId::of::<i16>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `i16`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::Interleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I16(typed),
-                }
-            }
-            id if id == TypeId::of::<I24>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `I24`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::Interleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I24(typed),
-                }
-            }
-            id if id == TypeId::of::<i32>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `i32`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::Interleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::I32(typed),
-                }
-            }
-            id if id == TypeId::of::<f32>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `f32`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::Interleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::F32(typed),
-                }
-            }
-            id if id == TypeId::of::<f64>() => {
-                let typed = TypedAudioSamples {
-                    // SAFETY: this arm runs only when `T` is `f64`, so the transmute keeps the type.
-                    backing: unsafe {
-                        std::mem::transmute::<PyAudioBacking<T>, PyAudioBacking<_>>(backing)
-                    },
-                    sample_rate,
-                    layout: ChannelLayout::Interleaved,
-                };
-                Self {
-                    inner: PyAudioDataInner::F64(typed),
-                }
-            }
-            _ => unreachable!("Unsupported audio sample type"),
+        Self {
+            inner: T::wrap(TypedAudioSamples {
+                backing,
+                sample_rate,
+                layout: ChannelLayout::Interleaved,
+            }),
         }
     }
 
@@ -1436,20 +1055,11 @@ impl PyAudioSamples {
     }
 
     /// Helper function to convert `AudioSamples` to `PyAudioSamples` efficiently using ownership transfer
-    fn from_audio_samples<T: StandardSample + Element>(
-        audio_samples: AudioSamples<'static, T>,
-    ) -> Self {
+    fn from_audio_samples<T: PySample>(audio_samples: AudioSamples<'static, T>) -> Self {
         let sample_rate = audio_samples.sample_rate();
-        if audio_samples.is_mono() {
-            let array = audio_samples
-                .into_array1()
-                .expect("into_array1 returns None only for multi-channel data");
-            Self::new_mono(array, sample_rate)
-        } else {
-            let array = audio_samples
-                .into_array2()
-                .expect("into_array2 returns None only for mono data");
-            Self::new_multi(array, sample_rate)
+        match audio_samples.into_data() {
+            AudioData::Mono(mono) => Self::new_mono(mono.take(), sample_rate),
+            AudioData::Multi(multi) => Self::new_multi(multi.take(), sample_rate),
         }
     }
 
@@ -1593,11 +1203,15 @@ impl PyAudioSamples {
             .transpose()?;
         let other = converted.as_ref().unwrap_or(other);
         if self.is_float_samples() && !matches!(operation, Arithmetic::Div) {
-            return Ok(match operation {
-                Arithmetic::Add => self + other,
-                Arithmetic::Sub => self - other,
-                _ => self * other,
-            });
+            return self.combine(
+                other,
+                match operation {
+                    Arithmetic::Add => ElemOp::Add,
+                    Arithmetic::Sub => ElemOp::Sub,
+                    _ => ElemOp::Mul,
+                },
+                py,
+            );
         }
         self.arithmetic_with_array(py, other.to_numpy(py)?.as_any(), operation)
     }
@@ -1743,12 +1357,14 @@ floating-point range, -1.0 to 1.0, where 1.0 is full scale",
                     .iter()
                     .map(|src| {
                         if let PyAudioDataInner::U8(typed) = &src.inner {
-                            typed.borrowed(py)
+                            Ok(typed.borrowed(py))
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
-                    .collect();
+                    .collect::<PyResult<Vec<_>>>()?;
                 // SAFETY: `sources` was checked to be non-empty above.
                 let audio_sources = unsafe { NonEmptyVec::new_unchecked(audio_sources) };
                 let stacked = <AudioSamples<u8> as AudioEditing>::stack(&audio_sources)
@@ -1760,12 +1376,14 @@ floating-point range, -1.0 to 1.0, where 1.0 is full scale",
                     .iter()
                     .map(|src| {
                         if let PyAudioDataInner::I16(typed) = &src.inner {
-                            typed.borrowed(py)
+                            Ok(typed.borrowed(py))
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
-                    .collect();
+                    .collect::<PyResult<Vec<_>>>()?;
                 // SAFETY: `sources` was checked to be non-empty above.
                 let audio_sources = unsafe { NonEmptyVec::new_unchecked(audio_sources) };
                 let stacked = <AudioSamples<i16> as AudioEditing>::stack(&audio_sources)
@@ -1777,12 +1395,14 @@ floating-point range, -1.0 to 1.0, where 1.0 is full scale",
                     .iter()
                     .map(|src| {
                         if let PyAudioDataInner::I24(typed) = &src.inner {
-                            typed.borrowed(py)
+                            Ok(typed.borrowed(py))
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
-                    .collect();
+                    .collect::<PyResult<Vec<_>>>()?;
                 // SAFETY: `sources` was checked to be non-empty above.
                 let audio_sources = unsafe { NonEmptyVec::new_unchecked(audio_sources) };
                 let stacked = <AudioSamples<I24> as AudioEditing>::stack(&audio_sources)
@@ -1794,12 +1414,14 @@ floating-point range, -1.0 to 1.0, where 1.0 is full scale",
                     .iter()
                     .map(|src| {
                         if let PyAudioDataInner::I32(typed) = &src.inner {
-                            typed.borrowed(py)
+                            Ok(typed.borrowed(py))
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
-                    .collect();
+                    .collect::<PyResult<Vec<_>>>()?;
                 // SAFETY: `sources` was checked to be non-empty above.
                 let audio_sources = unsafe { NonEmptyVec::new_unchecked(audio_sources) };
                 let stacked = <AudioSamples<i32> as AudioEditing>::stack(&audio_sources)
@@ -1811,12 +1433,14 @@ floating-point range, -1.0 to 1.0, where 1.0 is full scale",
                     .iter()
                     .map(|src| {
                         if let PyAudioDataInner::F32(typed) = &src.inner {
-                            typed.borrowed(py)
+                            Ok(typed.borrowed(py))
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
-                    .collect();
+                    .collect::<PyResult<Vec<_>>>()?;
                 // SAFETY: `sources` was checked to be non-empty above.
                 let audio_sources = unsafe { NonEmptyVec::new_unchecked(audio_sources) };
                 let stacked = <AudioSamples<f32> as AudioEditing>::stack(&audio_sources)
@@ -1828,12 +1452,14 @@ floating-point range, -1.0 to 1.0, where 1.0 is full scale",
                     .iter()
                     .map(|src| {
                         if let PyAudioDataInner::F64(typed) = &src.inner {
-                            typed.borrowed(py)
+                            Ok(typed.borrowed(py))
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
-                    .collect();
+                    .collect::<PyResult<Vec<_>>>()?;
                 // SAFETY: `sources` was checked to be non-empty above.
                 let audio_sources = unsafe { NonEmptyVec::new_unchecked(audio_sources) };
                 let stacked = <AudioSamples<f64> as AudioEditing>::stack(&audio_sources)
@@ -2616,7 +2242,7 @@ impl PyAudioSamples {
             ($a:expr) => {{
                 let (is_mono, channels, samples) = $a.layout_dims(py);
                 let (channel, sample) = parse_index(index, is_mono, channels, samples)?;
-                $a.sample_at(py, channel, sample)
+                $a.sample_at(py, channel, sample)?
             }};
         }
         Ok(match &self.inner {
@@ -3604,43 +3230,12 @@ impl PyAudioSamples {
     }
 }
 
-impl Add<Self> for PyAudioSamples {
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self::Output {
-        Self {
-            inner: self.inner + rhs.inner,
-        }
-    }
-}
-
 impl<T: StandardSample + Element> Add<T> for PyAudioSamples {
     type Output = Self;
 
     fn add(self, rhs: T) -> Self::Output {
         Self {
             inner: self.inner + rhs,
-        }
-    }
-}
-
-impl<'a> Add<&'a PyAudioSamples> for &PyAudioSamples {
-    type Output = PyAudioSamples;
-
-    #[inline]
-    fn add(self, rhs: &'a PyAudioSamples) -> Self::Output {
-        PyAudioSamples {
-            inner: self.inner.clone() + rhs.inner.clone(),
-        }
-    }
-}
-
-impl Sub<Self> for PyAudioSamples {
-    type Output = Self;
-
-    fn sub(self, rhs: Self) -> Self::Output {
-        Self {
-            inner: self.inner - rhs.inner,
         }
     }
 }
@@ -3655,44 +3250,12 @@ impl<T: StandardSample + Element> Sub<T> for PyAudioSamples {
     }
 }
 
-impl<'a> Sub<&'a PyAudioSamples> for &PyAudioSamples {
-    type Output = PyAudioSamples;
-
-    #[inline]
-    fn sub(self, rhs: &'a PyAudioSamples) -> Self::Output {
-        PyAudioSamples {
-            inner: self.inner.clone() - rhs.inner.clone(),
-        }
-    }
-}
-
-impl Mul<Self> for PyAudioSamples {
-    type Output = Self;
-
-    fn mul(self, rhs: Self) -> Self::Output {
-        Self {
-            inner: self.inner * rhs.inner,
-        }
-    }
-}
-
 impl<T: StandardSample + Element> Mul<T> for PyAudioSamples {
     type Output = Self;
 
     fn mul(self, rhs: T) -> Self::Output {
         Self {
             inner: self.inner * rhs,
-        }
-    }
-}
-
-impl<'a> Mul<&'a PyAudioSamples> for &PyAudioSamples {
-    type Output = PyAudioSamples;
-
-    #[inline]
-    fn mul(self, rhs: &'a PyAudioSamples) -> Self::Output {
-        PyAudioSamples {
-            inner: self.inner.clone() * rhs.inner.clone(),
         }
     }
 }
@@ -3991,7 +3554,7 @@ impl<T: StandardSample + Element> TypedAudioSamples<T> {
     /// is `None` (or 0) for mono. The indices must have been checked against
     /// [`Self::layout_dims`].
     #[inline]
-    fn sample_at(&self, py: Python<'_>, channel: Option<usize>, sample: usize) -> T {
+    fn sample_at(&self, py: Python<'_>, channel: Option<usize>, sample: usize) -> PyResult<T> {
         use PyAudioBacking::{NumpyInterleaved, NumpyMono, NumpyMulti, OwnedMono, OwnedMulti};
         let channel = channel.unwrap_or(0);
         let value = match &self.backing {
@@ -4005,7 +3568,7 @@ impl<T: StandardSample + Element> TypedAudioSamples<T> {
                 view.get([channel, sample]).copied()
             }
         };
-        value.expect("indices are checked against the shape before reading")
+        value.ok_or_else(|| pyo3::exceptions::PyIndexError::new_err("sample index out of bounds"))
     }
 
     /// `(is_mono, channels, samples_per_channel)`, read from the backing array's shape.
@@ -4151,44 +3714,6 @@ impl<T: StandardSample + Element> PyAudioBacking<T> {
     }
 }
 
-impl<T: StandardSample + Element> Add<Self> for PyAudioBacking<T> {
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self::Output {
-        use PyAudioBacking::{NumpyInterleaved, NumpyMono, NumpyMulti, OwnedMono, OwnedMulti};
-
-        match (self, rhs) {
-            (OwnedMono(a), OwnedMono(b)) => OwnedMono(a + b),
-            (OwnedMulti(a), OwnedMulti(b)) => OwnedMulti(a + b),
-            (NumpyMono(a), NumpyMono(b)) => Python::attach(|py| {
-                // SAFETY: the array is alive and only read while this view exists.
-                let a = unsafe { a.bind(py).as_array() };
-                // SAFETY: the array is alive and only read while this view exists.
-                let b = unsafe { b.bind(py).as_array() };
-                let result = &a + &b;
-                NumpyMono(result.into_pyarray(py).unbind())
-            }),
-            (NumpyMulti(a), NumpyMulti(b)) => Python::attach(|py| {
-                // SAFETY: the array is alive and only read while this view exists.
-                let a = unsafe { a.bind(py).as_array() };
-                // SAFETY: the array is alive and only read while this view exists.
-                let b = unsafe { b.bind(py).as_array() };
-                let result = &a + &b;
-                NumpyMulti(result.into_pyarray(py).unbind())
-            }),
-            (NumpyInterleaved(a), NumpyInterleaved(b)) => Python::attach(|py| {
-                // SAFETY: the array is alive and only read while this view exists.
-                let a = unsafe { a.bind(py).as_array() };
-                // SAFETY: the array is alive and only read while this view exists.
-                let b = unsafe { b.bind(py).as_array() };
-                let result = &a + &b;
-                NumpyInterleaved(result.into_pyarray(py).unbind())
-            }),
-            _ => unreachable!("Addition not supported for mixed backings"),
-        }
-    }
-}
-
 impl<T: StandardSample + Element> Add<T> for PyAudioBacking<T> {
     type Output = Self;
 
@@ -4217,44 +3742,6 @@ impl<T: StandardSample + Element> Add<T> for PyAudioBacking<T> {
                 let result = &a + rhs;
                 NumpyMulti(result.into_pyarray(py).unbind())
             }),
-        }
-    }
-}
-
-impl<T: StandardSample + Element> Sub<Self> for PyAudioBacking<T> {
-    type Output = Self;
-
-    fn sub(self, rhs: Self) -> Self::Output {
-        use PyAudioBacking::{NumpyInterleaved, NumpyMono, NumpyMulti, OwnedMono, OwnedMulti};
-
-        match (self, rhs) {
-            (OwnedMono(a), OwnedMono(b)) => OwnedMono(a - b),
-            (OwnedMulti(a), OwnedMulti(b)) => OwnedMulti(a - b),
-            (NumpyMono(a), NumpyMono(b)) => Python::attach(|py| {
-                // SAFETY: the array is alive and only read while this view exists.
-                let a = unsafe { a.bind(py).as_array() };
-                // SAFETY: the array is alive and only read while this view exists.
-                let b = unsafe { b.bind(py).as_array() };
-                let result = &a - &b;
-                NumpyMono(result.into_pyarray(py).unbind())
-            }),
-            (NumpyMulti(a), NumpyMulti(b)) => Python::attach(|py| {
-                // SAFETY: the array is alive and only read while this view exists.
-                let a = unsafe { a.bind(py).as_array() };
-                // SAFETY: the array is alive and only read while this view exists.
-                let b = unsafe { b.bind(py).as_array() };
-                let result = &a - &b;
-                NumpyMulti(result.into_pyarray(py).unbind())
-            }),
-            (NumpyInterleaved(a), NumpyInterleaved(b)) => Python::attach(|py| {
-                // SAFETY: the array is alive and only read while this view exists.
-                let a = unsafe { a.bind(py).as_array() };
-                // SAFETY: the array is alive and only read while this view exists.
-                let b = unsafe { b.bind(py).as_array() };
-                let result = &a - &b;
-                NumpyInterleaved(result.into_pyarray(py).unbind())
-            }),
-            _ => unreachable!("Subtraction not supported for mixed backings"),
         }
     }
 }
@@ -4291,44 +3778,6 @@ impl<T: StandardSample + Element> Sub<T> for PyAudioBacking<T> {
     }
 }
 
-impl<T: StandardSample + Element> Mul<Self> for PyAudioBacking<T> {
-    type Output = Self;
-
-    fn mul(self, rhs: Self) -> Self::Output {
-        use PyAudioBacking::{NumpyInterleaved, NumpyMono, NumpyMulti, OwnedMono, OwnedMulti};
-
-        match (self, rhs) {
-            (OwnedMono(a), OwnedMono(b)) => OwnedMono(a * b),
-            (OwnedMulti(a), OwnedMulti(b)) => OwnedMulti(a * b),
-            (NumpyMono(a), NumpyMono(b)) => Python::attach(|py| {
-                // SAFETY: the array is alive and only read while this view exists.
-                let a = unsafe { a.bind(py).as_array() };
-                // SAFETY: the array is alive and only read while this view exists.
-                let b = unsafe { b.bind(py).as_array() };
-                let result = &a * &b;
-                NumpyMono(result.into_pyarray(py).unbind())
-            }),
-            (NumpyMulti(a), NumpyMulti(b)) => Python::attach(|py| {
-                // SAFETY: the array is alive and only read while this view exists.
-                let a = unsafe { a.bind(py).as_array() };
-                // SAFETY: the array is alive and only read while this view exists.
-                let b = unsafe { b.bind(py).as_array() };
-                let result = &a * &b;
-                NumpyMulti(result.into_pyarray(py).unbind())
-            }),
-            (NumpyInterleaved(a), NumpyInterleaved(b)) => Python::attach(|py| {
-                // SAFETY: the array is alive and only read while this view exists.
-                let a = unsafe { a.bind(py).as_array() };
-                // SAFETY: the array is alive and only read while this view exists.
-                let b = unsafe { b.bind(py).as_array() };
-                let result = &a * &b;
-                NumpyInterleaved(result.into_pyarray(py).unbind())
-            }),
-            _ => unreachable!("Multiplication not supported for mixed backings"),
-        }
-    }
-}
-
 impl<T: StandardSample + Element> Mul<T> for PyAudioBacking<T> {
     type Output = Self;
 
@@ -4361,6 +3810,81 @@ impl<T: StandardSample + Element> Mul<T> for PyAudioBacking<T> {
     }
 }
 
+/// An element-wise operation between two audios of the same shape.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum ElemOp {
+    Add,
+    Sub,
+    Mul,
+}
+
+/// `a <op> b` on two views of the same dimension, in a new array.
+macro_rules! zip_op {
+    ($op:expr, $a:expr, $b:expr) => {
+        match $op {
+            ElemOp::Add => &$a + &$b,
+            ElemOp::Sub => &$a - &$b,
+            ElemOp::Mul => &$a * &$b,
+        }
+    };
+}
+
+impl<T: StandardSample + Element> PyAudioBacking<T> {
+    /// `self <op> rhs` into a new backing of the kind of `self`: the result of two views, one
+    /// allocation and no copy of either input. The shapes and layouts must agree; a mismatch is a
+    /// `ValueError`.
+    pub(crate) fn combine(&self, rhs: &Self, op: ElemOp, py: Python<'_>) -> PyResult<Self> {
+        use PyAudioBacking::{NumpyInterleaved, NumpyMono, NumpyMulti, OwnedMono, OwnedMulti};
+        let mismatch = || {
+            PyValueError::new_err(
+                "the audio differ in shape or channel layout, so they cannot be combined",
+            )
+        };
+        let (a, b) = (self.view(py), rhs.view(py));
+        match (a, b) {
+            (BackingView::Mono(a), BackingView::Mono(b)) => {
+                if a.raw_dim() != b.raw_dim() {
+                    return Err(mismatch());
+                }
+                let out = zip_op!(op, a, b);
+                Ok(match self {
+                    OwnedMono(_) => OwnedMono(out),
+                    _ => NumpyMono(out.into_pyarray(py).unbind()),
+                })
+            }
+            (BackingView::Multi(a), BackingView::Multi(b)) => {
+                if a.raw_dim() != b.raw_dim()
+                    || matches!(self, NumpyInterleaved(_)) != matches!(rhs, NumpyInterleaved(_))
+                {
+                    return Err(mismatch());
+                }
+                let out = zip_op!(op, a, b);
+                Ok(match self {
+                    OwnedMulti(_) => OwnedMulti(out),
+                    NumpyInterleaved(_) => NumpyInterleaved(out.into_pyarray(py).unbind()),
+                    _ => NumpyMulti(out.into_pyarray(py).unbind()),
+                })
+            }
+            _ => Err(mismatch()),
+        }
+    }
+
+    /// The backing array as one view.
+    fn view<'a>(&'a self, py: Python<'a>) -> BackingView<'a, T> {
+        use PyAudioBacking::{NumpyInterleaved, NumpyMono, NumpyMulti, OwnedMono, OwnedMulti};
+        match self {
+            OwnedMono(arr) => BackingView::Mono(arr.view()),
+            OwnedMulti(arr) => BackingView::Multi(arr.view()),
+            // SAFETY: `self` holds the array, so it outlives the view, which is only read.
+            NumpyMono(handle) => BackingView::Mono(unsafe { handle.bind(py).as_array() }),
+            NumpyMulti(handle) | NumpyInterleaved(handle) => {
+                // SAFETY: as above.
+                BackingView::Multi(unsafe { handle.bind(py).as_array() })
+            }
+        }
+    }
+}
+
 /// The backing array as one view, so that each `with_view*` calls its closure
 /// from a single place.
 enum BackingView<'a, T> {
@@ -4385,6 +3909,15 @@ impl<T> TypedAudioSamples<T>
 where
     T: StandardSample + Element,
 {
+    /// `self <op> rhs` as new audio with the sample rate and layout of `self`.
+    pub(crate) fn combine(&self, rhs: &Self, op: ElemOp, py: Python<'_>) -> PyResult<Self> {
+        Ok(Self {
+            backing: self.backing.combine(&rhs.backing, op, py)?,
+            sample_rate: self.sample_rate,
+            layout: self.layout,
+        })
+    }
+
     pub fn with_view<R>(
         &self,
         py: Python<'_>,
@@ -4508,21 +4041,6 @@ where
     }
 }
 
-impl<T> Add<Self> for TypedAudioSamples<T>
-where
-    T: StandardSample + Element,
-{
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self::Output {
-        Self {
-            backing: self.backing + rhs.backing,
-            sample_rate: self.sample_rate,
-            layout: self.layout,
-        }
-    }
-}
-
 impl<T> Add<T> for TypedAudioSamples<T>
 where
     T: StandardSample + Element,
@@ -4532,21 +4050,6 @@ where
     fn add(self, rhs: T) -> Self::Output {
         Self {
             backing: self.backing + rhs,
-            sample_rate: self.sample_rate,
-            layout: self.layout,
-        }
-    }
-}
-
-impl<T> Sub<Self> for TypedAudioSamples<T>
-where
-    T: StandardSample + Element,
-{
-    type Output = Self;
-
-    fn sub(self, rhs: Self) -> Self::Output {
-        Self {
-            backing: self.backing - rhs.backing,
             sample_rate: self.sample_rate,
             layout: self.layout,
         }
@@ -4568,21 +4071,6 @@ where
     }
 }
 
-impl<T> Mul<Self> for TypedAudioSamples<T>
-where
-    T: StandardSample + Element,
-{
-    type Output = Self;
-
-    fn mul(self, rhs: Self) -> Self::Output {
-        Self {
-            backing: self.backing * rhs.backing,
-            sample_rate: self.sample_rate,
-            layout: self.layout,
-        }
-    }
-}
-
 impl<T> Mul<T> for TypedAudioSamples<T>
 where
     T: StandardSample + Element,
@@ -4598,6 +4086,24 @@ where
     }
 }
 
+/// The sample types an audio can hold: `u8`, `i16`, `I24`, `i32`, `f32` and `f64`.
+pub(crate) trait PySample: StandardSample + Element {
+    /// Wraps typed audio as the matching [`PyAudioDataInner`] variant.
+    fn wrap(typed: TypedAudioSamples<Self>) -> PyAudioDataInner;
+}
+
+macro_rules! impl_py_sample {
+    ($($ty:ty => $variant:ident),* $(,)?) => {$(
+        impl PySample for $ty {
+            fn wrap(typed: TypedAudioSamples<Self>) -> PyAudioDataInner {
+                PyAudioDataInner::$variant(typed)
+            }
+        }
+    )*};
+}
+
+impl_py_sample!(u8 => U8, i16 => I16, I24 => I24, i32 => I32, f32 => F32, f64 => F64);
+
 #[derive(Debug, Clone)]
 pub(crate) enum PyAudioDataInner {
     U8(TypedAudioSamples<u8>),
@@ -4609,6 +4115,22 @@ pub(crate) enum PyAudioDataInner {
 }
 
 impl PyAudioDataInner {
+    /// `self <op> rhs` for two audios of the same sample type; a different sample type is a
+    /// `TypeError` and a different shape or layout a `ValueError`.
+    pub(crate) fn combine(&self, rhs: &Self, op: ElemOp, py: Python<'_>) -> PyResult<Self> {
+        match (self, rhs) {
+            (Self::U8(a), Self::U8(b)) => Ok(Self::U8(a.combine(b, op, py)?)),
+            (Self::I16(a), Self::I16(b)) => Ok(Self::I16(a.combine(b, op, py)?)),
+            (Self::I24(a), Self::I24(b)) => Ok(Self::I24(a.combine(b, op, py)?)),
+            (Self::I32(a), Self::I32(b)) => Ok(Self::I32(a.combine(b, op, py)?)),
+            (Self::F32(a), Self::F32(b)) => Ok(Self::F32(a.combine(b, op, py)?)),
+            (Self::F64(a), Self::F64(b)) => Ok(Self::F64(a.combine(b, op, py)?)),
+            _ => Err(PyTypeError::new_err(
+                "the audio have different sample types; convert one with to_format first",
+            )),
+        }
+    }
+
     pub fn dtype<'py>(&'py self, py: Python<'py>) -> Bound<'py, PyArrayDescr> {
         match &self {
             Self::U8(_) => numpy::dtype::<u8>(py),
@@ -4643,22 +4165,6 @@ impl Display for PyAudioDataInner {
             Self::F32(a) => a.with_view(py, |audio| audio.fmt(f)),
             Self::F64(a) => a.with_view(py, |audio| audio.fmt(f)),
         })
-    }
-}
-
-impl Add<Self> for PyAudioDataInner {
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self::Output {
-        match (self, rhs) {
-            (Self::U8(a), Self::U8(b)) => Self::U8(a + b),
-            (Self::I16(a), Self::I16(b)) => Self::I16(a + b),
-            (Self::I24(a), Self::I24(b)) => Self::I24(a + b),
-            (Self::I32(a), Self::I32(b)) => Self::I32(a + b),
-            (Self::F32(a), Self::F32(b)) => Self::F32(a + b),
-            (Self::F64(a), Self::F64(b)) => Self::F64(a + b),
-            _ => unreachable!("Addition not supported for different audio data types"),
-        }
     }
 }
 
@@ -4698,22 +4204,6 @@ where
     }
 }
 
-impl Sub<Self> for PyAudioDataInner {
-    type Output = Self;
-
-    fn sub(self, rhs: Self) -> Self::Output {
-        match (self, rhs) {
-            (Self::U8(a), Self::U8(b)) => Self::U8(a - b),
-            (Self::I16(a), Self::I16(b)) => Self::I16(a - b),
-            (Self::I24(a), Self::I24(b)) => Self::I24(a - b),
-            (Self::I32(a), Self::I32(b)) => Self::I32(a - b),
-            (Self::F32(a), Self::F32(b)) => Self::F32(a - b),
-            (Self::F64(a), Self::F64(b)) => Self::F64(a - b),
-            _ => unreachable!("Subtraction not supported for different audio data types"),
-        }
-    }
-}
-
 impl<T> Sub<T> for PyAudioDataInner
 where
     T: StandardSample + Element,
@@ -4746,22 +4236,6 @@ where
                 let val: f64 = rhs.convert_to();
                 Self::F64(a - val)
             }
-        }
-    }
-}
-
-impl Mul<Self> for PyAudioDataInner {
-    type Output = Self;
-
-    fn mul(self, rhs: Self) -> Self::Output {
-        match (self, rhs) {
-            (Self::U8(a), Self::U8(b)) => Self::U8(a * b),
-            (Self::I16(a), Self::I16(b)) => Self::I16(a * b),
-            (Self::I24(a), Self::I24(b)) => Self::I24(a * b),
-            (Self::I32(a), Self::I32(b)) => Self::I32(a * b),
-            (Self::F32(a), Self::F32(b)) => Self::F32(a * b),
-            (Self::F64(a), Self::F64(b)) => Self::F64(a * b),
-            _ => unreachable!("Multiplication not supported for mixed types"),
         }
     }
 }
@@ -4844,12 +4318,11 @@ mod tests {
             let cloned = backing.clone_py(py);
 
             // Verify the clone is independent
-            match (backing, cloned) {
-                (PyAudioBacking::OwnedMono(ref a), PyAudioBacking::OwnedMono(ref b)) => {
-                    assert_eq!(a.len(), b.len());
-                }
-                _ => unreachable!("Unexpected backing type"),
-            }
+            let (PyAudioBacking::OwnedMono(a), PyAudioBacking::OwnedMono(b)) = (backing, cloned)
+            else {
+                panic!("the clone changed the backing kind");
+            };
+            assert_eq!(a.len(), b.len());
         });
     }
 }

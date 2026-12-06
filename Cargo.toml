@@ -54,6 +54,14 @@ miette = { version = "7", default-features = false }
 pyo3-build-config = "0.29"
 
 
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+
 [features]
 default = []
 simd = ["audio_samples/simd"]

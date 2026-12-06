@@ -2132,23 +2132,6 @@ class AudioSamples:
                 ``(1,)`` for mono audio or ``(channels, 1)`` for multi-channel
                 audio.
         """
-    def frequency_response(self, /, frequencies: "list[float]") -> tuple[list[float], list[float]]:
-        """
-        Deprecated: always returns a flat response.
-
-        Audio samples do not carry a filter. Use
-        :meth:`IirFilterDesign.frequency_response` or
-        :meth:`SosFilter.frequency_response` instead. Emits a
-        ``DeprecationWarning``.
-
-        Args:
-
-            frequencies (list[float]): Frequencies in hertz.
-
-        Returns:
-
-            tuple[list[float], list[float]]: All-ones magnitudes and all-zero phases.
-        """
     @staticmethod
     def from_array(arr: "numpy.typing.ArrayLike", sample_rate: "int") -> AudioSamples:
         """
@@ -2321,7 +2304,7 @@ class AudioSamples:
             AudioSamples: audio of sample type ``dtype`` (mono for one channel).
         """
     @staticmethod
-    def griffinlim_cqt(C: "ArrayLike", *, sample_rate: int, n_iter: int = ..., hop_length: int = ..., fmin: float | None = None, bins_per_octave: int = ..., tuning: float = 0.0, filter_scale: float = 1.0, norm: float | None = ..., sparsity: float = 0.01, window: str | tuple[str, float] | float | ArrayLike = ..., scale: bool = True, pad_mode: str = "constant", res_type: str = "soxr_hq", length: int | None = None, momentum: float = 0.99, init: str | None = None, rng: int | None | Generator | RandomState | SeedSequence | BitGenerator | Sequence[int] = ..., random_state: int | None | Generator | RandomState | SeedSequence | BitGenerator | Sequence[int] = None, dtype: SampleType | None = None) -> AudioSamples:
+    def griffinlim_cqt(C: "ArrayLike", *, sample_rate: int, n_iter: int = ..., hop_length: int = ..., fmin: float | None = None, bins_per_octave: int = ..., tuning: float = 0.0, filter_scale: float = 1.0, norm: float | None = ..., sparsity: float = 0.01, window: str | tuple[str, float] | float | ArrayLike = ..., scale: bool = True, pad_mode: str = "constant", res_type: str = "soxr_hq", length: int | None = None, momentum: float = 0.99, init: str | None = None, rng: int | None | Generator | RandomState | SeedSequence | BitGenerator | Sequence[int] = ..., dtype: SampleType | None = None) -> AudioSamples:
         """
         Reconstructs audio from a constant-Q magnitude by Griffin-Lim.
 
@@ -2343,7 +2326,6 @@ class AudioSamples:
                 None for a fresh seed on every call, or a NumPy generator, from which
                 one seed is drawn. The random phases come from this library's
                 generator.
-            random_state: Deprecated alias of ``rng``.
             dtype (Optional[SampleType]): Sample type of the returned audio.
                 ``None`` (default) gives float32 audio for a float32 ``C`` and
                 float64 audio for any other input. The computation runs in the
@@ -2460,7 +2442,7 @@ class AudioSamples:
 
             AudioError: If filtering fails.
         """
-    def hpss(self, /, config: Any | None = None, median_filter_harmonic: int | None = None, median_filter_percussive: int | None = None, mask_softness: float | None = None, *, stft_params: Any | None = None) -> tuple[AudioSamples, AudioSamples]:
+    def hpss(self, /, config: "StftParams | HpssConfig", median_filter_harmonic: int | None = None, median_filter_percussive: int | None = None, mask_softness: float | None = None) -> tuple[AudioSamples, AudioSamples]:
         """
         Separate harmonic and percussive components using median-filter HPSS.
 
@@ -2476,9 +2458,6 @@ class AudioSamples:
                 ``StftParams`` only.
             mask_softness (Optional[float]): Mask softness in [0, 1] (0 = hard
                 mask). Default 0.5. ``StftParams`` only.
-            stft_params (Optional[StftParams]): Deprecated keyword alias of
-                ``config`` (its name in audio_samples 0.2.x); emits a
-                ``DeprecationWarning``.
 
         Returns:
 

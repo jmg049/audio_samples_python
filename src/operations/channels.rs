@@ -272,7 +272,9 @@ impl PyAudioSamples {
                         if let PyAudioDataInner::$variant(typed) = &seg.inner {
                             typed.checked_with_view(py, |audio| audio.clone().into_owned())
                         } else {
-                            unreachable!()
+                            Err(pyo3::exceptions::PyTypeError::new_err(
+                                "all audio must have the same sample type",
+                            ))
                         }
                     })
                     .collect::<PyResult<Vec<_>>>()?;

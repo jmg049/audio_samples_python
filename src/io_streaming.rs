@@ -14,7 +14,7 @@ use std::io::{BufWriter, Read, Seek, SeekFrom};
 use std::num::NonZeroU32;
 use std::path::Path;
 
-use audio_samples::{I24, traits::StandardSample};
+use audio_samples::I24;
 use audio_samples_io::traits::{
     AudioFileMetadata, AudioStreamReader, AudioStreamWrite, AudioStreamWriter,
 };
@@ -22,7 +22,6 @@ use audio_samples_io::wav::{StreamedWavFile, StreamedWavWriter, WavSink};
 use audio_samples_io::{
     StreamedFlacFile, StreamedFlacWriter, create_streamed_sink, create_streamed_writer,
 };
-use numpy::Element;
 use pyo3::exceptions::{PyRuntimeError, PyStopIteration, PyTypeError, PyValueError};
 use pyo3::{
     Bound, Py, PyAny, PyErr, PyResult, Python, pyclass, pymethods,
@@ -174,7 +173,7 @@ fn read_into_new_array<T>(
     frame_count: std::num::NonZeroUsize,
 ) -> PyResult<Option<PyAudioSamples>>
 where
-    T: StandardSample + Element + 'static,
+    T: crate::PySample + 'static,
 {
     use numpy::{PyArray2, PyArrayMethods};
 
@@ -282,7 +281,8 @@ impl PyStreamedAudioReader {
             Some(ReaderInner::Flac(r)) => r.sample_type(),
             None => return Err(PyRuntimeError::new_err("streaming reader is closed")),
         };
-        Ok(audio_samples::SampleType::from(validated).into())
+        PySampleType::from_native(audio_samples::SampleType::from(validated))
+            .ok_or_else(|| PyTypeError::new_err("Unsupported native sample type"))
     }
 
     fn open_path(fp: &str) -> PyResult<Self> {

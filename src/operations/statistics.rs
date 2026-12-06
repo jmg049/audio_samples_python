@@ -17,14 +17,7 @@ impl PyAudioSamples {
     ///
     ///     int | float: Maximum absolute amplitude present in the buffer.
     fn peak<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        Ok({
-            dispatch_with_view!(self, py, |audio| {
-                audio
-                    .peak()
-                    .into_bound_py_any(py)
-                    .expect("Numbers should always be able to be converted to a pyobject.")
-            })
-        })
+        dispatch_with_view!(self, py, |audio| audio.peak().into_bound_py_any(py))
     }
 
     #[pyo3(name = "min", signature = () -> "int | float")]
@@ -34,14 +27,7 @@ impl PyAudioSamples {
     ///
     ///     int | float: Lowest signed amplitude value found in the buffer.
     fn min_sample<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        Ok({
-            dispatch_with_view!(self, py, |audio| {
-                audio
-                    .min_sample()
-                    .into_bound_py_any(py)
-                    .expect("Numbers should always be able to be converted to a pyobject.")
-            })
-        })
+        dispatch_with_view!(self, py, |audio| audio.min_sample().into_bound_py_any(py))
     }
 
     #[pyo3(name = "max", signature = () -> "int | float")]
@@ -51,14 +37,7 @@ impl PyAudioSamples {
     ///
     ///     int | float: Highest signed amplitude value found in the buffer.
     fn max_sample<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        Ok({
-            dispatch_with_view!(self, py, |audio| {
-                audio
-                    .max_sample()
-                    .into_bound_py_any(py)
-                    .expect("Numbers should always be able to be converted to a pyobject.")
-            })
-        })
+        dispatch_with_view!(self, py, |audio| audio.max_sample().into_bound_py_any(py))
     }
 
     #[pyo3(signature = ())]
@@ -472,15 +451,9 @@ channels, got {self_ch} and {other_ch}; use to_mono() or extract_channel() first
     ///         root-mean-square as a float and ``peak`` is the maximum absolute
     ///         sample value in the native sample type.
     fn rms_and_peak<'py>(&self, py: Python<'py>) -> PyResult<(f64, Bound<'py, PyAny>)> {
-        Ok({
-            dispatch_with_view!(self, py, |audio| {
-                let (rms, peak) = audio.rms_and_peak();
-                (
-                    rms,
-                    peak.into_bound_py_any(py)
-                        .expect("Numbers should always be able to be converted to a pyobject."),
-                )
-            })
+        dispatch_with_view!(self, py, |audio| {
+            let (rms, peak) = audio.rms_and_peak();
+            peak.into_bound_py_any(py).map(|peak| (rms, peak))
         })
     }
 
@@ -494,14 +467,7 @@ channels, got {self_ch} and {other_ch}; use to_mono() or extract_channel() first
     ///
     ///     int | float: Maximum absolute amplitude present in the buffer.
     fn amplitude<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        Ok({
-            dispatch_with_view!(self, py, |audio| {
-                audio
-                    .amplitude()
-                    .into_bound_py_any(py)
-                    .expect("Numbers should always be able to be converted to a pyobject.")
-            })
-        })
+        dispatch_with_view!(self, py, |audio| audio.amplitude().into_bound_py_any(py))
     }
 }
 

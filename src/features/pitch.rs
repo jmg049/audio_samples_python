@@ -138,7 +138,7 @@ pub fn yin<'py>(
     )?;
     with_precision!(precision_of(y), |F| {
         let (x, nd) = signal2::<F>(y, "y")?;
-        let x = x.view();
+        let x = x.view()?;
         let f0 = py
             .detach(|| pt::yin(x, sr, &cfg))
             .map_err(audio_err_to_py)?;
@@ -226,7 +226,7 @@ pub fn pyin<'py>(
     .config()?;
     with_precision!(precision_of(y), |F| {
         let (x, nd) = signal2::<F>(y, "y")?;
-        let x = x.view();
+        let x = x.view()?;
         let r = py
             .detach(|| pt::pyin(x, sr, &cfg))
             .map_err(audio_err_to_py)?;
@@ -251,17 +251,19 @@ impl<F: FloatElement> Grid<F> {
         let v = a.as_array();
         match v.ndim() {
             1 => Ok(Self::Fixed(
-                v.into_dimensionality::<Ix1>().expect("1-D").to_owned(),
+                v.into_dimensionality::<Ix1>()
+                    .map_err(|e| value_err("freqs", e))?
+                    .to_owned(),
             )),
             n if n == s_ndim => {
                 let a3 = if n == 2 {
                     v.into_dimensionality::<Ix2>()
-                        .expect("2-D")
+                        .map_err(|e| value_err("freqs", e))?
                         .insert_axis(Axis(0))
                         .to_owned()
                 } else {
                     v.into_dimensionality::<ndarray::Ix3>()
-                        .expect("3-D")
+                        .map_err(|e| value_err("freqs", e))?
                         .to_owned()
                 };
                 Ok(Self::Varying(a3))
@@ -478,7 +480,7 @@ pub fn salience<'py>(
         let (s, nd) = spec3::<F>(S, "S")?;
         check_kind_axis(kind, axis.0, nd)?;
         let grid = Grid::<F>::parse(freqs, nd)?;
-        let r = pt::salience(s.view(), grid.view(), &h, &cfg).map_err(audio_err_to_py)?;
+        let r = pt::salience(s.view()?, grid.view(), &h, &cfg).map_err(audio_err_to_py)?;
         Ok(squeeze_out(py, r.into_dyn(), nd == 2))
     })
 }
@@ -528,8 +530,8 @@ pub fn interp_harmonics<'py>(
     with_precision!(precision_of(x), |F| {
         let (s, nd) = spec3::<F>(x, "x")?;
         let grid = Grid::<F>::parse(freqs, nd)?;
-        let r =
-            pt::interp_harmonics(s.view(), grid.view(), &h, fill_value).map_err(audio_err_to_py)?;
+        let r = pt::interp_harmonics(s.view()?, grid.view(), &h, fill_value)
+            .map_err(audio_err_to_py)?;
         Ok(squeeze_out(py, r.into_dyn(), nd == 2))
     })
 }
@@ -596,7 +598,7 @@ pub fn f0_harmonics<'py>(
                 ),
             ));
         }
-        let r = pt::f0_harmonics(s.view(), f0.view(), grid.view(), &h, fill_value)
+        let r = pt::f0_harmonics(s.view()?, f0.view()?, grid.view(), &h, fill_value)
             .map_err(audio_err_to_py)?;
         Ok(squeeze_out(py, r.into_dyn(), nd == 2))
     })

@@ -7,7 +7,7 @@ use audio_samples::{
 };
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyArrayMethods};
 use pyo3::exceptions::PyValueError;
-use pyo3::{Bound, PyAny, PyErr, PyRefMut, PyResult, Python, pyclass, pymethods};
+use pyo3::{Bound, PyAny, PyRefMut, PyResult, Python, pyclass, pymethods};
 
 use crate::{
     PyAudioSamples, audio_err_to_py, dispatch_with_view, dispatch_with_view_mut, make_audio_err,
@@ -193,44 +193,6 @@ impl PyAudioSamples {
         })
     }
 
-    /// Deprecated: always returns a flat response.
-    ///
-    /// Audio samples do not carry a filter. Use
-    /// :meth:`IirFilterDesign.frequency_response` or
-    /// :meth:`SosFilter.frequency_response` instead. Emits a
-    /// ``DeprecationWarning``.
-    ///
-    /// Args:
-    ///
-    ///     frequencies (list[float]): Frequencies in hertz.
-    ///
-    /// Returns:
-    ///
-    ///     tuple[list[float], list[float]]: All-ones magnitudes and all-zero phases.
-    #[pyo3(signature = (frequencies: "list[float]"))]
-    #[allow(
-        clippy::unused_self,
-        reason = "a deprecated method of the Python API, which takes the instance"
-    )]
-    #[allow(
-        clippy::needless_pass_by_value,
-        reason = "PyO3 extracts a Python sequence into an owned Vec"
-    )]
-    fn frequency_response(
-        &self,
-        py: Python<'_>,
-        frequencies: Vec<f64>,
-    ) -> PyResult<(Vec<f64>, Vec<f64>)> {
-        let category = py.get_type::<pyo3::exceptions::PyDeprecationWarning>();
-        PyErr::warn(
-            py,
-            &category,
-            c"AudioSamples.frequency_response() always returns a flat response; use \
-IirFilterDesign.frequency_response(frequencies, sample_rate) or SosFilter.frequency_response()",
-            1,
-        )?;
-        Ok((vec![1.0; frequencies.len()], vec![0.0; frequencies.len()]))
-    }
     /// Apply a Butterworth low-pass filter in place.
     ///
     /// Modifies the signal in place and returns ``None``. If the ``AudioSamples``

@@ -62,7 +62,7 @@ def deemphasis(y: "ArrayLike", *, coef: float = 0.97, zi: Any | None = None, ret
         ValueError: As ``preemphasis``.
     """
 
-def griffinlim(S: "ArrayLike", *, n_iter: int = ..., hop_length: int | None = None, win_length: int | None = None, n_fft: int | None = None, window: str | tuple[str, float] | float | ArrayLike = ..., center: bool = True, dtype: Any | None = None, length: int | None = None, pad_mode: str = "constant", momentum: float = 0.99, init: str | None = ..., rng: int | None | Generator | RandomState | SeedSequence | BitGenerator | Sequence[int] = ..., random_state: int | None | Generator | RandomState | SeedSequence | BitGenerator | Sequence[int] = None) -> "NDArray[Any]":
+def griffinlim(S: "ArrayLike", *, n_iter: int = ..., hop_length: int | None = None, win_length: int | None = None, n_fft: int | None = None, window: str | tuple[str, float] | float | ArrayLike = ..., center: bool = True, dtype: Any | None = None, length: int | None = None, pad_mode: str = "constant", momentum: float = 0.99, init: str | None = ..., rng: int | None | Generator | RandomState | SeedSequence | BitGenerator | Sequence[int] = ...) -> "NDArray[Any]":
     """
     Reconstructs a signal from a magnitude spectrogram with fast Griffin-Lim.
 
@@ -83,7 +83,6 @@ def griffinlim(S: "ArrayLike", *, n_iter: int = ..., hop_length: int | None = No
             call, or a NumPy generator or anything else ``numpy.random.default_rng``
             takes, from which one seed is drawn (advancing the generator). The random
             phases come from this library's generator.
-        random_state: Deprecated alias of ``rng``.
 
     Returns:
 
@@ -181,7 +180,7 @@ def nn_filter(S: "ArrayLike", *, rec: Any | None = None, aggregate: Any | None =
         TypeError: For an aggregate that is not callable or unknown keyword arguments.
     """
 
-def phase_vocoder(D: "ArrayLike", *, rate: float | None = None, t_out: Any | None = None, kind: str = "linear", hop_length: Any | None = None, n_fft: Any | None = None) -> "NDArray[Any]":
+def phase_vocoder(D: "ArrayLike", *, rate: float | None = None, t_out: Any | None = None, kind: str = "linear") -> "NDArray[Any]":
     """
     Time-stretches an STFT matrix with a phase vocoder.
 
@@ -197,9 +196,6 @@ def phase_vocoder(D: "ArrayLike", *, rate: float | None = None, t_out: Any | Non
         rate (Optional[float]): Speed-up factor (> 1 is faster / fewer frames).
         t_out (Optional[array_like]): Output frame positions.
         kind (str): Must be ``"linear"``.
-        hop_length (Optional[int]): Deprecated and unused (the phase advance
-            cancels); accepted with a ``FutureWarning`` when given.
-        n_fft (Optional[int]): Deprecated and unused, as ``hop_length``.
 
     Returns:
 

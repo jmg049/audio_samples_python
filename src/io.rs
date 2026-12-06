@@ -9,7 +9,7 @@ use audio_samples_io::CompressionLevel;
 use audio_samples_io::flac::{StreamInfo, VorbisComment};
 use audio_samples_io::types::{BaseAudioInfo, FileType, WriteOptions};
 use audio_samples_io::wav::{CuePoint, InfoMetadata, WavMetadata};
-use numpy::{Element, PyArrayDescr, PyArrayMethods};
+use numpy::{PyArrayDescr, PyArrayMethods};
 use pyo3::{
     Bound, PyAny, PyResult, Python,
     exceptions::{PyTypeError, PyValueError},
@@ -76,7 +76,7 @@ fn native_to_audio_samples<T>(
     info: audio_samples_io::types::BaseAudioInfo,
 ) -> PyResult<PyAudioSamples>
 where
-    T: audio_samples::traits::StandardSample + numpy::Element + 'static,
+    T: crate::PySample + 'static,
 {
     use numpy::PyArrayMethods;
     let sample_rate = info.sample_rate;
@@ -244,7 +244,7 @@ pub fn info(fp: std::path::PathBuf) -> PyResult<PyAudioInfo> {
 
 fn read_with_numpy_backing<T>(py: Python<'_>, fp: &str) -> PyResult<PyAudioSamples>
 where
-    T: StandardSample + Element + 'static,
+    T: crate::PySample + 'static,
 {
     let (pyarray, info) = audio_samples_io::read_pyarray::<_, T>(py, fp)?;
 

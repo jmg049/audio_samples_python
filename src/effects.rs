@@ -24,7 +24,7 @@ use ndarray::{Array2, Array3, Ix2};
 use num_complex::Complex;
 use numpy::{IntoPyArray, PyArrayMethods, PyUntypedArrayMethods};
 use pyo3::IntoPyObjectExt;
-use pyo3::exceptions::PyTypeError;
+use pyo3::exceptions::{PyRuntimeError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyString};
 
@@ -111,9 +111,6 @@ fn rows_out<T: numpy::Element>(py: Python<'_>, a: Array2<T>, squeeze: bool) -> B
 ///     rate (Optional[float]): Speed-up factor (> 1 is faster / fewer frames).
 ///     t_out (Optional[array_like]): Output frame positions.
 ///     kind (str): Must be ``"linear"``.
-///     hop_length (Optional[int]): Deprecated and unused (the phase advance
-///         cancels); accepted with a ``FutureWarning`` when given.
-///     n_fft (Optional[int]): Deprecated and unused, as ``hop_length``.
 ///
 /// Returns:
 ///
@@ -126,8 +123,8 @@ fn rows_out<T: numpy::Element>(py: Python<'_>, a: Array2<T>, squeeze: bool) -> B
 ///         value is out of range.
 #[pyfunction]
 #[pyo3(
-    signature = (D: "ArrayLike", *, rate = None, t_out = None, kind = "linear", hop_length = None, n_fft = None) -> "NDArray[Any]",
-    text_signature = "(D, *, rate=None, t_out=None, kind='linear', hop_length=None, n_fft=None)"
+    signature = (D: "ArrayLike", *, rate = None, t_out = None, kind = "linear") -> "NDArray[Any]",
+    text_signature = "(D, *, rate=None, t_out=None, kind='linear')"
 )]
 #[allow(non_snake_case, reason = "argument names follow the Python API")]
 pub fn phase_vocoder<'py>(
@@ -136,27 +133,7 @@ pub fn phase_vocoder<'py>(
     rate: Option<f64>,
     t_out: Option<&Bound<'py, PyAny>>,
     kind: &str,
-    hop_length: Option<&Bound<'py, PyAny>>,
-    n_fft: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    // Both are deprecated (they do not affect the result); passing either warns
-    // with FutureWarning.
-    if hop_length.is_some() {
-        PyErr::warn(
-            py,
-            &py.get_type::<pyo3::exceptions::PyFutureWarning>(),
-            c"The `hop_length` parameter is deprecated and unused.",
-            1,
-        )?;
-    }
-    if n_fft.is_some() {
-        PyErr::warn(
-            py,
-            &py.get_type::<pyo3::exceptions::PyFutureWarning>(),
-            c"The `n_fft` parameter is deprecated and unused.",
-            1,
-        )?;
-    }
     if kind != "linear" {
         return Err(value_err("kind", "only kind='linear' is supported"));
     }
@@ -235,7 +212,7 @@ fn emphasis<'py, F: PyFloat>(
         zf.into_pyarray(py).into_any()
     } else {
         Array2::from_shape_vec((n_ch, 1), zf)
-            .expect("one state per channel")
+            .map_err(|e| PyValueError::new_err(e.to_string()))?
             .into_pyarray(py)
             .into_any()
     };
@@ -578,7 +555,7 @@ fn nn_call<'py, F: FloatElement>(
             res.iter()
                 .copied()
                 .next()
-                .expect("a 0-d array holds a value"),
+                .ok_or_else(|| value_err("aggregate", "returned an empty array"))?,
         ),
         1 if res.len() == frame.len() => {
             for (o, &v) in frame.iter_mut().zip(res.iter()) {
@@ -699,7 +676,12 @@ pub fn nn_filter<'py>(
                     first_err = nn_call(f, &axis_kw, &n, frame).err();
                 }
             }
-            NnArg::Builtin(_) => unreachable!("built-in aggregates do not reach this closure"),
+            // `fx::nn_filter` computes the built-in aggregates; they never reach this closure.
+            NnArg::Builtin(_) => {
+                first_err.get_or_insert_with(|| {
+                    PyRuntimeError::new_err("nn_filter: a built-in aggregate reached the callback")
+                });
+            }
         };
         let out = if let Some(sp) = &sparse {
             let n_frames = data.ncols();
@@ -785,7 +767,7 @@ pub fn nn_filter<'py>(
             let r = r
                 .as_array()
                 .into_dimensionality::<Ix2>()
-                .expect("2-D")
+                .map_err(|e| value_err("rec", e))?
                 .to_owned();
             match &agg {
                 NnArg::Builtin(a) => fx::nn_filter(data.view(), r.view(), *a),
@@ -979,7 +961,6 @@ pub fn griffinlim_config(
 ///         call, or a NumPy generator or anything else ``numpy.random.default_rng``
 ///         takes, from which one seed is drawn (advancing the generator). The random
 ///         phases come from this library's generator.
-///     random_state: Deprecated alias of ``rng``.
 ///
 /// Returns:
 ///
@@ -990,8 +971,8 @@ pub fn griffinlim_config(
 ///     ValueError: For invalid parameters or a bin count that does not match ``n_fft``.
 #[pyfunction]
 #[pyo3(
-    signature = (S: "ArrayLike", *, n_iter = Int(32), hop_length = None, win_length = None, n_fft = None, window = WindowArg(Window::Hann), center = true, dtype = None, length = None, pad_mode = "constant", momentum = 0.99, init = Some("random"), rng = RngArg::SEEDED, random_state = None) -> "NDArray[Any]",
-    text_signature = "(S, *, n_iter=32, hop_length=None, win_length=None, n_fft=None, window='hann', center=True, dtype=None, length=None, pad_mode='constant', momentum=0.99, init='random', rng=0, random_state=None)"
+    signature = (S: "ArrayLike", *, n_iter = Int(32), hop_length = None, win_length = None, n_fft = None, window = WindowArg(Window::Hann), center = true, dtype = None, length = None, pad_mode = "constant", momentum = 0.99, init = Some("random"), rng = RngArg::SEEDED) -> "NDArray[Any]",
+    text_signature = "(S, *, n_iter=32, hop_length=None, win_length=None, n_fft=None, window='hann', center=True, dtype=None, length=None, pad_mode='constant', momentum=0.99, init='random', rng=0)"
 )]
 #[allow(
     non_snake_case,
@@ -1014,9 +995,7 @@ pub fn griffinlim<'py>(
     momentum: f64,
     init: Option<&str>,
     rng: RngArg,
-    random_state: Option<RngArg>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    let rng = random_state.unwrap_or(rng);
     with_precision!(precision_of(S), |F| {
         let (s, squeeze) = planes::<F>(S, "S")?;
         let cfg = griffinlim_config(
@@ -1212,7 +1191,12 @@ pub fn clicks<'py>(
             frames: f,
             hop_length: hop,
         },
-        _ => unreachable!("positions checked above"),
+        _ => {
+            return Err(value_err(
+                "times",
+                "either times or frames must be provided",
+            ));
+        }
     };
     // The samples are moved out of the result (no copy of the click track).
     if single {

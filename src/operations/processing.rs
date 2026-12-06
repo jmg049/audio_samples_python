@@ -387,12 +387,13 @@ impl PyAudioSamples {
                         None => audio.resample(rate, q),
                     })
                     .map_err(audio_err_to_py)?;
-                Ok(if out.is_mono() {
-                    let data = out.into_array1().expect("mono audio has one dimension");
-                    numpy::IntoPyArray::into_pyarray(data, py).into_any()
-                } else {
-                    let data = out.into_array2().expect("multi-channel audio has two dimensions");
-                    numpy::IntoPyArray::into_pyarray(data, py).into_any()
+                Ok(match out.into_data() {
+                    audio_samples::AudioData::Mono(data) => {
+                        numpy::IntoPyArray::into_pyarray(data.take(), py).into_any()
+                    }
+                    audio_samples::AudioData::Multi(data) => {
+                        numpy::IntoPyArray::into_pyarray(data.take(), py).into_any()
+                    }
                 })
             }};
         }
