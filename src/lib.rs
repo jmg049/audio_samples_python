@@ -3294,11 +3294,11 @@ both must be greater than zero"
 fn check_i24_array(arr: &Bound<'_, PyUntypedArray>) -> PyResult<()> {
     let words = arr.call_method1("view", ("uint32",))?;
     let words: numpy::PyReadonlyArrayDyn<'_, u32> = words.extract()?;
-    let valid = match words.as_slice() {
-        Ok(slice) => I24::try_from_bits_slice(slice).is_some(),
+    let valid = words.as_slice().map_or_else(
         // A strided view: the same test, element by element.
-        Err(_) => words.as_array().iter().fold(0u32, |acc, &w| acc | w) >> 24 == 0,
-    };
+        |_| words.as_array().iter().fold(0u32, |acc, &w| acc | w) >> 24 == 0,
+        |slice| I24::try_from_bits_slice(slice).is_some(),
+    );
     if valid {
         Ok(())
     } else {

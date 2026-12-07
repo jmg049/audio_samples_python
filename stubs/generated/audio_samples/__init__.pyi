@@ -2155,6 +2155,8 @@ class AudioSamples:
         Raises:
 
             TypeError: If array dtype is not supported or dimensions are invalid.
+            ValueError: If a 24-bit array has an element with a non-zero top byte (each
+                element is a 24-bit pattern in the low three bytes of its four).
 
         Examples:
 
