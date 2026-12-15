@@ -274,11 +274,42 @@ jobs:
           path: audio_samples_python/dist
           if-no-files-found: error
 
+  # Publishing waits here until CI has passed on the tagged commit.
+  ci:
+    name: CI is green
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for flow in tests.yml lint.yml; do
+            for _ in $(seq 120); do
+              state="$(gh api "repos/$GH_REPO/actions/workflows/$flow/runs?head_sha=$GITHUB_SHA&event=push&per_page=1" \
+                --jq '.workflow_runs[0] | if . == null then "missing" elif .status == "completed" then .conclusion else .status end')"
+              echo "$flow on $GITHUB_SHA: $state"
+              case "$state" in
+                success) continue 2 ;;
+                failure | cancelled | timed_out | action_required | startup_failure | stale | skipped | neutral)
+                  echo "::error::CI is not green on this commit, so nothing is published"
+                  exit 1 ;;
+              esac
+              sleep 30
+            done
+            echo "::error::no finished CI run on this commit after an hour; push it to main, then re-run this job"
+            exit 1
+          done
+
   publish:
     name: Publish to PyPI
     # Only a pushed v* tag publishes. A workflow_dispatch run stops before this job.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, test-manylinux, test-musllinux, macos-windows, sdist]
+    needs: [ci, linux, test-manylinux, test-musllinux, macos-windows, sdist]
     runs-on: ubuntu-24.04
     environment:
       name: pypi
