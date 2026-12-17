@@ -11,6 +11,27 @@ has the full detail.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+Built on audio_samples 4.0, audio_samples_io 0.5 and spectrograms 2.3.
+
+- **More file formats.** `io.read`, `io.read_with_info`, `io.read_and_resample`, `io.info` and
+  `io.peek_native_type` read AIFF, MP3, Ogg Opus, Ogg Vorbis and AAC (MP4 and ADTS) from a path,
+  as well as WAV and FLAC. `io.save`, `io.write_with_options` and `io.StreamedAudioWriter` write
+  them, by the file's extension. A file object passed to `io.read` or `io.StreamedAudioReader`,
+  and the streaming reader, still take WAV and FLAC only.
+- **`io.AudioInfo` describes every format.** `channels` is an `int`; `bits_per_sample` is `None`
+  for a lossy codec, and `num_samples` and `duration` are `None` when the header gives no length.
+  New `format`, `codec` and `bitrate`.
+- `io.StreamedAudioReader.total_frames` and `remaining_frames` are `None` while the length is not
+  known (a FLAC stream can leave it out of its header), where they were a very large number.
+  `seek_to_frame` past the end raises `AudioParameterError` (a `ValueError`); it raised
+  `AudioIOError` (an `OSError`).
+- File errors follow audio_samples_io 0.5: an invalid argument raises `AudioParameterError`,
+  malformed data and unsupported formats `AudioFormatError`, and a format left out of the build
+  `AudioFeatureError`. An unsupported format's message no longer ends in "(supported: WAV, FLAC)".
+- `io.StreamedAudioWriter.write_frames` and `io.WavSink.write_frames` after `finalize` raise
+  `RuntimeError`, as documented; they raised `AudioFormatError`.
 - A 24-bit array passed to `AudioSamples.from_array` is checked once, in one pass over its
   `uint32` view, and raises `ValueError` if any element has a non-zero top byte. Such memory is
   not a valid 24-bit sample. Arrays the package creates are not checked again.
