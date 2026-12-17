@@ -840,24 +840,23 @@ are known, which makes them useful for checking a result: :doc:`api/generation` 
 Other file formats
 ~~~~~~~~~~~~~~~~~~
 
-``aus.io`` reads WAV and FLAC only. MP3, Ogg Vorbis, Opus and AIFF raise an error, where
-``librosa.load`` handles them through libsndfile. Decode with soundfile and wrap the array,
-which is what ``librosa.load`` does. soundfile returns ``(frames, channels)``; these take
-``(channels, frames)``:
+``aus.io.read`` reads WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis and AAC (MP4 and ADTS)
+from a path. A file object (``io.BytesIO``) must hold WAV or FLAC. For anything else, decode
+with soundfile and wrap the array, which is what ``librosa.load`` does. soundfile returns
+``(frames, channels)``; these take ``(channels, frames)``:
 
 .. code-block:: python
 
    import soundfile
 
    soundfile.write("song.ogg", x.T, sr_file, format="OGG", subtype="VORBIS")
-   assert raises(TypeError, lambda: aus.io.read("song.ogg"))
-
-   data, rate = soundfile.read("song.ogg", dtype="float32", always_2d=True)
-   ogg = aus.AudioSamples.new_multi(data.T, rate)
+   ogg = aus.io.read("song.ogg")
    assert ogg.num_channels == 2 and ogg.sample_rate == 44100
 
-File objects (``io.BytesIO``) are not accepted either. Read the bytes with soundfile in the
-same way.
+   with open("song.ogg", "rb") as f:
+       data, rate = soundfile.read(f, dtype="float32", always_2d=True)
+   wrapped = aus.AudioSamples.new_multi(data.T, rate)
+   assert wrapped.num_channels == 2 and wrapped.sample_rate == 44100
 
 To NumPy, PyTorch and scikit-learn
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -14,7 +14,7 @@ from .types import SampleType, ResamplingQuality
 
 @final
 class AudioInfo:
-    """Information about an audio file."""
+    """What an audio file holds, read from its header."""
 
     @property
     def sample_rate(self) -> int:
@@ -27,23 +27,39 @@ class AudioInfo:
         ...
 
     @property
-    def bits_per_sample(self) -> int:
-        """Bits per sample."""
+    def bits_per_sample(self) -> Optional[int]:
+        """Bits per stored sample, or ``None`` for a lossy codec, which stores none."""
         ...
 
     @property
-    def num_samples(self) -> int:
-        """Total number of samples per channel."""
+    def num_samples(self) -> Optional[int]:
+        """Total number of samples, all channels together, or ``None`` when the header gives
+        no length."""
         ...
 
     @property
-    def duration(self) -> float:
-        """Duration in seconds."""
+    def duration(self) -> Optional[float]:
+        """Duration in seconds, or ``None`` when the header gives no length."""
         ...
 
     @property
     def sample_type(self) -> str:
         """Sample type as a string (e.g., 'i16', 'f32')."""
+        ...
+
+    @property
+    def format(self) -> str:
+        """The container format, such as ``"wav"``, ``"flac"`` or ``"mp3"``."""
+        ...
+
+    @property
+    def codec(self) -> str:
+        """The codec inside the container, such as ``"pcm"``, ``"flac"`` or ``"opus"``."""
+        ...
+
+    @property
+    def bitrate(self) -> Optional[int]:
+        """Bit rate in bits per second, where the header gives one."""
         ...
 
 def info(fp: str) -> AudioInfo:
@@ -67,6 +83,9 @@ def info(fp: str) -> AudioInfo:
 def read(fp: Union[str, Path, BinaryIO], as_type: Optional[SampleType] = None) -> AudioSamples:
     """
     Read an audio file and return AudioSamples.
+
+    A path can name a WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis or AAC (MP4, ADTS) file;
+    a file object must hold WAV or FLAC.
 
     Args:
         fp: Path to the audio file, or a file object opened in binary mode with
@@ -153,7 +172,7 @@ def read_and_resample(
     """
     Read an audio file and resample it to a target sample rate in one call.
 
-    Reads the entire file (auto-detecting WAV/FLAC), then resamples to ``target_sr``.
+    Reads the entire file, in any format ``read`` takes, then resamples to ``target_sr``.
     The resampler is the same as ``AudioSamples.resample``: delay-free, exactly
     ``ceil(n * target_sr / file_sr)`` samples per channel.
 
@@ -543,8 +562,9 @@ class StreamedAudioReader:
         ...
 
     @property
-    def total_frames(self) -> int:
-        """Total number of frames in the stream."""
+    def total_frames(self) -> Optional[int]:
+        """Total number of frames in the stream, or ``None`` while the header gives no length
+        (a FLAC stream can leave it out; it is known once a read reaches the end)."""
         ...
 
     @property
@@ -553,8 +573,9 @@ class StreamedAudioReader:
         ...
 
     @property
-    def remaining_frames(self) -> int:
-        """Number of frames remaining from the current position."""
+    def remaining_frames(self) -> Optional[int]:
+        """Number of frames remaining from the current position, or ``None`` while the
+        length is not known."""
         ...
 
     def read_frames(
@@ -587,7 +608,8 @@ class StreamedAudioReader:
         Seek so the next read returns frame ``frame``.
 
         Raises:
-            OSError: If the frame is beyond the end of the stream or the seek fails.
+            ValueError: If the frame is beyond the end of the stream.
+            OSError: If the seek fails.
             RuntimeError: If the reader is closed.
         """
         ...
@@ -673,9 +695,9 @@ class StreamedAudioWriter:
     """
     A streaming audio file writer.
 
-    Encodes ``AudioSamples`` chunks incrementally to a WAV or FLAC file (chosen from the
-    extension) without buffering the whole signal. The output sample type is fixed at
-    creation from ``dtype``. Always ``finalize`` (or use the ``with`` block) so format
+    Encodes ``AudioSamples`` chunks incrementally to a file, in the format its extension
+    names (WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis or AAC), without buffering the whole
+    signal. The stored sample type is fixed at creation from ``dtype``. Always ``finalize`` (or use the ``with`` block) so format
     headers are patched with the final sizes.
     """
 
@@ -690,11 +712,12 @@ class StreamedAudioWriter:
         Create a streaming writer to ``fp`` (format chosen from the extension).
 
         Args:
-            fp: Output path; ``.wav`` or ``.flac`` selects the format.
+            fp: Output path; its extension selects the format.
             channels: Number of channels; must be greater than zero.
             sample_rate: Sample rate in Hz; must be greater than zero.
-            dtype: Output sample type. Defaults to ``f32``. FLAC supports only integer
-                types (``i16``/``i24``/``i32``).
+            dtype: Output sample type. Defaults to ``f32``. FLAC stores 16 bits for
+                ``i16`` (and ``u8``) and 24 bits for ``i24`` and ``i32``; float types are
+                refused. Lossy formats encode from any type.
 
         Raises:
             OSError: If the file cannot be created.

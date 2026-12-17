@@ -307,8 +307,8 @@ Core: audio
      - with differences
      - No automatic resampling to 22050 Hz or mixing to mono: the file's own
        rate, channels and sample type are kept (``to_mono``, ``resample``).
-       WAV and FLAC only (librosa: every format of libsndfile, also MP3 and Ogg);
-       a path or a binary file object
+       A path to a WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis or AAC file, or a
+       binary file object holding WAV or FLAC (librosa: every format of libsndfile)
    * - ``loadx``
      - ``generation.example_clip``
      - with differences
@@ -1673,8 +1673,9 @@ Each raises ``ValueError`` or ``TypeError`` instead of being ignored:
 - ``harmonic`` / ``percussive``: ``mask=True``. librosa documents that it returns
   the masks, but it returns the inverse STFT of the mask taken as a spectrogram,
   which is not a signal of the input. The masks are ``effects.hpss(S, mask=True)``;
-- ``io.read`` and ``io.StreamedAudioReader``: formats other than WAV and FLAC
-  (MP3, Ogg and the others libsndfile reads).
+- ``io.read``: formats it does not read (the others libsndfile reads, and any
+  format but WAV and FLAC from a file object); ``io.StreamedAudioReader``:
+  formats other than WAV and FLAC.
 
 Deliberate behavioural differences
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

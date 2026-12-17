@@ -4,11 +4,11 @@ use crate::{
     types::PySampleType,
 };
 use audio_samples::operations::ResamplingQuality;
-use audio_samples::{I24, resample, traits::StandardSample};
-use audio_samples_io::CompressionLevel;
+use audio_samples::{I24, resample};
 use audio_samples_io::flac::{StreamInfo, VorbisComment};
-use audio_samples_io::types::{BaseAudioInfo, FileType, WriteOptions};
+use audio_samples_io::types::DEFAULT_WRITE_BUF_CAPACITY;
 use audio_samples_io::wav::{CuePoint, InfoMetadata, WavMetadata};
+use audio_samples_io::{AudioInfo, CompressionLevel, Encoding, Format, WriteOptions};
 use numpy::{PyArrayDescr, PyArrayMethods};
 use pyo3::{
     Bound, PyAny, PyResult, Python,
@@ -73,7 +73,7 @@ fn native_array_to_py_audio_samples(
 fn native_to_audio_samples<T>(
     py: Python<'_>,
     arr: &pyo3::Py<numpy::PyArray2<T>>,
-    info: audio_samples_io::types::BaseAudioInfo,
+    info: audio_samples_io::BaseAudioInfo,
 ) -> PyResult<PyAudioSamples>
 where
     T: crate::PySample + 'static,
@@ -96,7 +96,10 @@ where
     }
 }
 
-/// Read an audio file (WAV or FLAC) and return an ``AudioSamples``.
+/// Read an audio file and return an ``AudioSamples``.
+///
+/// A path can name a WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis or AAC (MP4, ADTS) file; a file
+/// object must hold WAV or FLAC.
 ///
 /// Args:
 ///
@@ -135,8 +138,9 @@ pub fn read(
     };
     let fp = fp.to_string_lossy();
     let fp: &str = &fp;
+    crate::ensure_file_exists(fp)?;
     // Fast path: with no conversion requested the file is opened once, its header parsed once
-    // and its data read once. A missing file falls through to the existence check below.
+    // and its data read once.
     #[cfg(target_endian = "little")]
     if as_type.is_none() {
         if let Some(result) = audio_samples_io::read_pyarray_native(py, std::path::Path::new(fp)) {
@@ -144,7 +148,6 @@ pub fn read(
         }
         // Falls through for I24 or any format read_pyarray_native doesn't handle.
     }
-    crate::ensure_file_exists(fp)?;
 
     // Slow path: type conversion requested, or fast path not applicable.
     let target = match as_type {
@@ -168,7 +171,7 @@ pub fn read_with_info(
     let info = audio_samples_io::info(fp)
         .map_err(|e| audio_read_err_to_py(e, fp, "Failed to get audio info"))?;
 
-    let native = PySampleType::from_native(info.sample_type)
+    let native = PySampleType::from_native(info.sample_type.into())
         .ok_or_else(|| PyTypeError::new_err("Unsupported native sample type"))?;
 
     let target = match as_type {
@@ -180,12 +183,12 @@ pub fn read_with_info(
     Ok((samples, PyAudioInfo::from(info)))
 }
 
-/// Audio file information structure
+/// What an audio file holds, read from its header.
 #[pyclass(from_py_object, frozen, module = "audio_samples.io")]
 #[pyo3(name = "AudioInfo")]
-#[derive(Debug, Copy, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PyAudioInfo {
-    pub(crate) inner: BaseAudioInfo,
+    pub(crate) inner: AudioInfo,
 }
 
 #[pymethods]
@@ -198,36 +201,58 @@ impl PyAudioInfo {
 
     /// Number of audio channels
     #[getter]
-    const fn channels(&self) -> u16 {
-        self.inner.channels
+    const fn channels(&self) -> u32 {
+        self.inner.channels.get()
     }
 
-    /// Bits per sample
+    /// Bits per stored sample, or ``None`` for a lossy codec, which stores none
     #[getter]
-    const fn bits_per_sample(&self) -> u16 {
+    const fn bits_per_sample(&self) -> Option<u16> {
         self.inner.bits_per_sample
     }
 
-    /// Total number of samples per channel
+    /// Total number of samples, all channels together, or ``None`` when the header gives no
+    /// length
     #[getter]
-    const fn num_samples(&self) -> usize {
-        self.inner.total_samples
+    const fn num_samples(&self) -> Option<u64> {
+        match self.inner.frames {
+            Some(frames) => frames.checked_mul(self.inner.channels.get() as u64),
+            None => None,
+        }
     }
 
-    /// Duration in seconds
+    /// Duration in seconds, or ``None`` when the header gives no length
     #[getter]
-    const fn duration(&self) -> f64 {
-        self.inner.duration.as_secs_f64()
+    fn duration(&self) -> Option<f64> {
+        self.inner.duration().map(|d| d.as_secs_f64())
     }
 
     /// Sample type as a string (e.g., "i16", "f32")
     #[getter]
-    const fn sample_type(&self) -> &'static str {
-        self.inner.sample_type.as_str()
+    fn sample_type(&self) -> &'static str {
+        audio_samples::SampleType::from(self.inner.sample_type).as_str()
+    }
+
+    /// The container format, such as ``"wav"``, ``"flac"`` or ``"mp3"``
+    #[getter]
+    fn format(&self) -> String {
+        self.inner.format.to_string()
+    }
+
+    /// The codec inside the container, such as ``"pcm"``, ``"flac"`` or ``"opus"``
+    #[getter]
+    fn codec(&self) -> String {
+        self.inner.codec.to_string()
+    }
+
+    /// Bit rate in bits per second, where the header gives one
+    #[getter]
+    const fn bitrate(&self) -> Option<u32> {
+        self.inner.bitrate
     }
 }
 
-impl_py_wrapper_core!(PyAudioInfo, BaseAudioInfo);
+impl_py_wrapper_core!(PyAudioInfo, AudioInfo);
 impl_py_repr!(PyAudioInfo);
 
 #[pyfunction]
@@ -306,21 +331,7 @@ pub fn save(
     flac_md5: bool,
 ) -> PyResult<()> {
     let fp = fp.to_string_lossy();
-    write_samples(py, &fp, samples, WriteOptions::default(), as_type, flac_md5)
-}
-
-fn write_flac_without_md5<T: StandardSample + 'static>(
-    fp: &str,
-    audio: &audio_samples::AudioSamples<'_, T>,
-    opts: WriteOptions,
-) -> Result<(), audio_samples_io::AudioIOError> {
-    audio_samples_io::write_flac_file_as::<T, _, T>(
-        fp,
-        audio,
-        opts,
-        CompressionLevel::default(),
-        false,
-    )
+    write_samples(py, &fp, samples, WriteOptions::new(), as_type, flac_md5)
 }
 
 /// Write `samples` as `as_type`, or in their own type. Conversion happens block by block as the
@@ -340,34 +351,26 @@ fn write_samples(
             "flac_md5=False applies to FLAC files only, and this path does not end in .flac",
         ));
     }
-    macro_rules! write_as {
-        ($audio:ident, $T:ty) => {
-            if without_md5 {
-                audio_samples_io::write_flac_file_as::<$T, _, _>(
-                    fp,
-                    &$audio,
-                    opts,
-                    CompressionLevel::default(),
-                    false,
-                )
-            } else {
-                audio_samples_io::write_as::<$T, _, _>(fp, &$audio, opts)
-            }
-        };
+    let mut opts = opts.flac_md5(flac_md5);
+    if let Some(as_type) = as_type {
+        opts = opts.encoding(encoding_of(as_type));
     }
-    dispatch_with_view_detached!(samples, py, |audio| {
-        match as_type {
-            Some(PySampleType::U8) => write_as!(audio, u8),
-            Some(PySampleType::I16) => write_as!(audio, i16),
-            Some(PySampleType::I24) => write_as!(audio, I24),
-            Some(PySampleType::I32) => write_as!(audio, i32),
-            Some(PySampleType::F32) => write_as!(audio, f32),
-            Some(PySampleType::F64) => write_as!(audio, f64),
-            None if without_md5 => write_flac_without_md5(fp, &audio, opts),
-            None => audio_samples_io::write_with_options(fp, &audio, opts),
-        }
-    })
+    dispatch_with_view_detached!(samples, py, |audio| audio_samples_io::write_with(
+        fp, &audio, &opts
+    ))
     .map_err(audio_io_err_to_py)
+}
+
+/// The encoding that stores samples of `sample_type` as they are.
+const fn encoding_of(sample_type: PySampleType) -> Encoding {
+    match sample_type {
+        PySampleType::U8 => Encoding::Pcm8,
+        PySampleType::I16 => Encoding::Pcm16,
+        PySampleType::I24 => Encoding::Pcm24,
+        PySampleType::I32 => Encoding::Pcm32,
+        PySampleType::F32 => Encoding::Float32,
+        PySampleType::F64 => Encoding::Float64,
+    }
 }
 
 /// FLAC holds 16-bit and 24-bit integers. Anything else would change the samples, so the conversion
@@ -398,8 +401,9 @@ fn check_flac_sample_type(
 
 /// The sample type stored in the file at `fp`, read from its header.
 fn native_sample_type(fp: &str) -> PyResult<PySampleType> {
-    let native = audio_samples_io::peek_native_type(fp)
-        .map_err(|e| audio_read_err_to_py(e, fp, "Failed to detect native type"))?;
+    let native = audio_samples_io::info(fp)
+        .map_err(|e| audio_read_err_to_py(e, fp, "Failed to detect native type"))?
+        .sample_type;
     let sample_type: audio_samples::SampleType = native.into();
     PySampleType::from_native(sample_type)
         .ok_or_else(|| pyo3::exceptions::PyTypeError::new_err("Unsupported native sample type"))
@@ -407,7 +411,7 @@ fn native_sample_type(fp: &str) -> PyResult<PySampleType> {
 
 /// Read an audio file and resample it to a target sample rate in one call.
 ///
-/// Reads the entire file (auto-detecting WAV/FLAC), then resamples to ``target_sr``.
+/// Reads the entire file, in any format :func:`read` takes, then resamples to ``target_sr``.
 /// The resampler is the same as ``AudioSamples.resample``: delay-free, exactly
 /// ``ceil(n * target_sr / file_sr)`` samples per channel.
 ///
@@ -480,7 +484,9 @@ pub fn peek_native_type(fp: std::path::PathBuf) -> PyResult<&'static str> {
     let fp = fp.to_string_lossy();
     let fp: &str = &fp;
     crate::ensure_file_exists(fp)?;
-    let validated = audio_samples_io::peek_native_type(fp).map_err(audio_io_err_to_py)?;
+    let validated = audio_samples_io::info(fp)
+        .map_err(audio_io_err_to_py)?
+        .sample_type;
     let st: audio_samples::SampleType = validated.into();
     Ok(st.as_str())
 }
@@ -500,7 +506,14 @@ pub fn peek_native_type(fp: std::path::PathBuf) -> PyResult<&'static str> {
 #[pyclass(name = "WriteOptions", module = "audio_samples.io", from_py_object)]
 #[derive(Clone, Copy)]
 pub struct PyWriteOptions {
-    pub(crate) inner: WriteOptions,
+    write_buf_capacity: usize,
+}
+
+impl PyWriteOptions {
+    /// The options as `audio_samples_io` takes them.
+    fn to_options(self) -> WriteOptions {
+        WriteOptions::new().buffer_bytes(self.write_buf_capacity)
+    }
 }
 
 #[pymethods]
@@ -508,23 +521,21 @@ impl PyWriteOptions {
     #[new]
     #[pyo3(signature = (write_buf_capacity: "int | None" = None))]
     fn new(write_buf_capacity: Option<usize>) -> Self {
-        let mut inner = WriteOptions::default();
-        if let Some(cap) = write_buf_capacity {
-            inner.write_buf_capacity = cap;
+        Self {
+            write_buf_capacity: write_buf_capacity.unwrap_or(DEFAULT_WRITE_BUF_CAPACITY),
         }
-        Self { inner }
     }
 
     /// Size of the internal write buffer in bytes.
     #[getter]
     #[allow(clippy::trivially_copy_pass_by_ref)] // PyO3 methods receive `&self`
     const fn write_buf_capacity(&self) -> usize {
-        self.inner.write_buf_capacity
+        self.write_buf_capacity
     }
 
     #[setter]
     const fn set_write_buf_capacity(&mut self, value: usize) {
-        self.inner.write_buf_capacity = value;
+        self.write_buf_capacity = value;
     }
 }
 
@@ -905,7 +916,7 @@ pub fn write_with_options(
     flac_md5: bool,
 ) -> PyResult<()> {
     let fp = fp.to_string_lossy();
-    let opts = options.map_or_else(WriteOptions::default, |o| o.inner);
+    let opts = options.map_or_else(WriteOptions::new, PyWriteOptions::to_options);
     write_samples(py, &fp, samples, opts, as_type, flac_md5)
 }
 
@@ -970,8 +981,12 @@ pub fn write_with_metadata(
     let fp = fp.to_string_lossy();
     let fp: &str = &fp;
     dispatch_with_view!(samples, py, |audio| {
-        audio_samples_io::write_with_metadata(&fp, &audio, &metadata.inner)
-            .map_err(audio_io_err_to_py)
+        audio_samples_io::write_with(
+            fp,
+            &audio,
+            &WriteOptions::new().wav_metadata(metadata.inner.clone()),
+        )
+        .map_err(audio_io_err_to_py)
     })
 }
 
@@ -997,17 +1012,17 @@ pub fn write_with_metadata(
 #[pyo3(signature = (fp: "str | Path"))]
 #[allow(clippy::needless_pass_by_value)] // PyO3 extracts `PathBuf` by value
 pub fn read_wav_info_tags(fp: std::path::PathBuf) -> PyResult<Option<PyInfoMetadata>> {
-    use audio_samples_io::traits::AudioFileMetadata;
-    use audio_samples_io::wav::wav_file::WavFile;
+    use audio_samples_io::AudioFile;
+    use audio_samples_io::WavFile;
     let fp = fp.to_string_lossy();
     let fp: &str = &fp;
     let path = std::path::Path::new(fp);
-    if FileType::detect(path) != FileType::WAV {
+    if detect_format(path)? != Some(Format::Wav) {
         return Err(PyValueError::new_err(
             "read_wav_info_tags requires a WAV file",
         ));
     }
-    let wav = WavFile::open_metadata(path).map_err(audio_io_err_to_py)?;
+    let wav = WavFile::open(path).map_err(audio_io_err_to_py)?;
     let list = wav.list().map_err(audio_io_err_to_py)?;
     let Some(chunk) = list else {
         return Ok(None);
@@ -1037,17 +1052,17 @@ pub fn read_wav_info_tags(fp: std::path::PathBuf) -> PyResult<Option<PyInfoMetad
 #[pyo3(signature = (fp: "str | Path"))]
 #[allow(clippy::needless_pass_by_value)] // PyO3 extracts `PathBuf` by value
 pub fn read_wav_cue_points(fp: std::path::PathBuf) -> PyResult<Vec<PyCuePoint>> {
-    use audio_samples_io::traits::AudioFileMetadata;
-    use audio_samples_io::wav::wav_file::WavFile;
+    use audio_samples_io::AudioFile;
+    use audio_samples_io::WavFile;
     let fp = fp.to_string_lossy();
     let fp: &str = &fp;
     let path = std::path::Path::new(fp);
-    if FileType::detect(path) != FileType::WAV {
+    if detect_format(path)? != Some(Format::Wav) {
         return Err(PyValueError::new_err(
             "read_wav_cue_points requires a WAV file",
         ));
     }
-    let wav = WavFile::open_metadata(path).map_err(audio_io_err_to_py)?;
+    let wav = WavFile::open(path).map_err(audio_io_err_to_py)?;
     let cue = wav.cue().map_err(audio_io_err_to_py)?;
     match cue {
         Some(chunk) => {
@@ -1081,23 +1096,39 @@ pub fn read_wav_cue_points(fp: std::path::PathBuf) -> PyResult<Vec<PyCuePoint>> 
 #[pyo3(signature = (fp: "str | Path"))]
 #[allow(clippy::needless_pass_by_value)] // PyO3 extracts `PathBuf` by value
 pub fn read_flac_stream_info(fp: std::path::PathBuf) -> PyResult<PyStreamInfo> {
+    use audio_samples_io::AudioFile;
     use audio_samples_io::flac::FlacFile;
-    use audio_samples_io::traits::AudioFileMetadata;
     let fp = fp.to_string_lossy();
     let fp: &str = &fp;
     let path = std::path::Path::new(fp);
-    if FileType::detect(path) != FileType::FLAC {
+    if detect_format(path)? != Some(Format::Flac) {
         return Err(PyValueError::new_err(
             "read_flac_stream_info requires a FLAC file",
         ));
     }
-    let flac = FlacFile::open_metadata(path).map_err(audio_io_err_to_py)?;
+    let flac = FlacFile::open(path).map_err(audio_io_err_to_py)?;
     Ok(PyStreamInfo {
         inner: *flac.stream_info(),
     })
 }
 
-/// Reading, writing and streaming audio files (WAV and FLAC).
+/// The format of the file at `path`, from its first bytes, or from its extension when those
+/// match no format.
+fn detect_format(path: &std::path::Path) -> PyResult<Option<Format>> {
+    use std::io::Read;
+    let mut head = [0u8; Format::MAGIC_LEN];
+    let mut file = std::fs::File::open(path).map_err(|e| audio_io_err_to_py(e.into()))?;
+    let mut filled = 0;
+    while let Some(rest) = head.get_mut(filled..).filter(|rest| !rest.is_empty()) {
+        match file.read(rest).map_err(|e| audio_io_err_to_py(e.into()))? {
+            0 => break,
+            n => filled += n,
+        }
+    }
+    Ok(Format::detect(head.get(..filled).unwrap_or(&head)).or_else(|| Format::from_path(path)))
+}
+
+/// Reading, writing and streaming audio files.
 #[pymodule(submodule, name = "io")]
 pub mod py_module {
     #[pymodule_export]

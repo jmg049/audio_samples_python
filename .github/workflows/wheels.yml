@@ -34,7 +34,7 @@ permissions:
 
 env:
   # The audio_samples release whose golden fixtures the test suites read.
-  AUDIO_SAMPLES_REF: ${{ inputs.audio_samples_ref || 'v3.0.0' }}
+  AUDIO_SAMPLES_REF: ${{ inputs.audio_samples_ref || 'v4.0.0' }}
   RUST_TOOLCHAIN: "1.99.1"
   MATURIN_VERSION: "v1.16.0"
 

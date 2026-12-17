@@ -358,9 +358,9 @@ def test_non_audio_file_raises_type_error(tmp_path):
 
 def test_unsupported_save_format_message_not_doubled(tmp_path, mono):
     with pytest.raises(ValueError) as info:
-        aus.io.save(str(tmp_path / "x.mp3"), mono)
+        aus.io.save(str(tmp_path / "x.caf"), mono)
     msg = str(info.value)
-    assert msg.count("Unsupported format") == 1
+    assert msg.lower().count("unsupported") == 1
     assert isinstance(info.value, aus.AudioError)
 
 

@@ -15,12 +15,10 @@ use std::num::NonZeroU32;
 use std::path::Path;
 
 use audio_samples::I24;
-use audio_samples_io::traits::{
-    AudioFileMetadata, AudioStreamReader, AudioStreamWrite, AudioStreamWriter,
-};
 use audio_samples_io::wav::{StreamedWavFile, StreamedWavWriter, WavSink};
 use audio_samples_io::{
-    StreamedFlacFile, StreamedFlacWriter, create_streamed_sink, create_streamed_writer,
+    AudioReader, AudioWriter, Error as IoError, Format, StreamedAudioWriter, StreamedFlacFile,
+    StreamedFlacWriter, WriteOptions,
 };
 use pyo3::exceptions::{PyRuntimeError, PyStopIteration, PyTypeError, PyValueError};
 use pyo3::{
@@ -168,7 +166,7 @@ impl Seek for PyFileSource {
 fn read_into_new_array<T>(
     py: Python<'_>,
     inner: &mut ReaderInner,
-    channels: u16,
+    channels: u32,
     sample_rate: NonZeroU32,
     frame_count: std::num::NonZeroUsize,
 ) -> PyResult<Option<PyAudioSamples>>
@@ -177,11 +175,13 @@ where
 {
     use numpy::{PyArray2, PyArrayMethods};
 
-    let channels = usize::from(channels);
+    let channels = channels as usize;
     let remaining = match inner {
-        ReaderInner::Wav(r) => AudioStreamReader::remaining_frames(r),
-        ReaderInner::Flac(r) => AudioStreamReader::remaining_frames(r),
+        ReaderInner::Wav(r) => AudioReader::remaining(r),
+        ReaderInner::Flac(r) => AudioReader::remaining(r),
     };
+    // A stream whose length is not known reads what it can; a short read is handled below.
+    let remaining = remaining.map_or(usize::MAX, |r| usize::try_from(r).unwrap_or(usize::MAX));
     let frames = frame_count.get().min(remaining);
     if frames == 0 {
         return Ok(None);
@@ -276,13 +276,27 @@ pub struct PyStreamedAudioReader {
 impl PyStreamedAudioReader {
     /// The sample type the file stores.
     fn native_type(&self) -> PyResult<PySampleType> {
-        let validated = match &self.inner {
-            Some(ReaderInner::Wav(r)) => r.sample_type(),
-            Some(ReaderInner::Flac(r)) => r.sample_type(),
-            None => return Err(PyRuntimeError::new_err("streaming reader is closed")),
-        };
+        let validated = self.info()?.sample_type;
         PySampleType::from_native(audio_samples::SampleType::from(validated))
             .ok_or_else(|| PyTypeError::new_err("Unsupported native sample type"))
+    }
+
+    /// What the file holds.
+    fn info(&self) -> PyResult<&audio_samples_io::AudioInfo> {
+        match &self.inner {
+            Some(ReaderInner::Wav(r)) => Ok(AudioReader::info(r)),
+            Some(ReaderInner::Flac(r)) => Ok(AudioReader::info(r)),
+            None => Err(PyRuntimeError::new_err("streaming reader is closed")),
+        }
+    }
+
+    /// The frame the next read starts at.
+    fn position(&self) -> PyResult<u64> {
+        match &self.inner {
+            Some(ReaderInner::Wav(r)) => Ok(AudioReader::position(r)),
+            Some(ReaderInner::Flac(r)) => Ok(AudioReader::position(r)),
+            None => Err(PyRuntimeError::new_err("streaming reader is closed")),
+        }
     }
 
     fn open_path(fp: &str) -> PyResult<Self> {
@@ -292,61 +306,42 @@ impl PyStreamedAudioReader {
         // it and the header parsed from it, so nothing is read twice. The buffer, and whether a
         // small file off the disk is asked for whole first, follow `stream_plan`.
         let file = File::open(path)
-            .map_err(audio_samples_io::error::AudioIOError::from)
+            .map_err(IoError::from)
             .map_err(audio_io_err_to_py)?;
         let plan = audio_samples_io::stream_plan(&file);
         let len = plan.len;
         let mut reader = audio_samples_io::StreamReader::new(ReaderSource::File(file), plan);
         let head = reader
             .fill_buf()
-            .map_err(audio_samples_io::error::AudioIOError::from)
+            .map_err(IoError::from)
             .map_err(audio_io_err_to_py)?;
-        let magic = head
-            .get(..audio_samples_io::types::FileType::MAGIC_LEN)
-            .unwrap_or(head);
-        let file_type = match audio_samples_io::types::FileType::from_magic_bytes(magic) {
-            audio_samples_io::types::FileType::Unknown => {
-                audio_samples_io::types::FileType::from_path(path)
-            }
-            known => known,
-        };
-        let inner = match file_type {
-            audio_samples_io::types::FileType::WAV => ReaderInner::Wav(
+        let magic = head.get(..Format::MAGIC_LEN).unwrap_or(head);
+        let format = Format::detect(magic).or_else(|| Format::from_path(path));
+        let inner = match format {
+            Some(Format::Wav) => ReaderInner::Wav(
                 StreamedWavFile::new_with_len(reader, path.to_path_buf(), len)
                     .map_err(audio_io_err_to_py)?,
             ),
-            audio_samples_io::types::FileType::FLAC => ReaderInner::Flac(
+            Some(Format::Flac) => ReaderInner::Flac(
                 StreamedFlacFile::new_with_path(reader, path.to_path_buf())
                     .map_err(audio_io_err_to_py)?,
             ),
-            other => {
-                return Err(PyValueError::new_err(format!(
-                    "Unsupported file format for streaming: {other:?}"
-                )));
-            }
+            other => return Err(unsupported_stream(other)),
         };
         Ok(Self { inner: Some(inner) })
     }
 
-    fn open_reader(
-        reader: FileReader,
-        file_type: audio_samples_io::types::FileType,
-        path: &Path,
-    ) -> PyResult<Self> {
-        let inner = match file_type {
-            audio_samples_io::types::FileType::WAV => ReaderInner::Wav(
+    fn open_reader(reader: FileReader, format: Option<Format>, path: &Path) -> PyResult<Self> {
+        let inner = match format {
+            Some(Format::Wav) => ReaderInner::Wav(
                 StreamedWavFile::new_with_path(reader, path.to_path_buf())
                     .map_err(audio_io_err_to_py)?,
             ),
-            audio_samples_io::types::FileType::FLAC => ReaderInner::Flac(
+            Some(Format::Flac) => ReaderInner::Flac(
                 StreamedFlacFile::new_with_path(reader, path.to_path_buf())
                     .map_err(audio_io_err_to_py)?,
             ),
-            other => {
-                return Err(PyValueError::new_err(format!(
-                    "Unsupported file format for streaming: {other:?}"
-                )));
-            }
+            other => return Err(unsupported_stream(other)),
         };
         Ok(Self { inner: Some(inner) })
     }
@@ -354,9 +349,8 @@ impl PyStreamedAudioReader {
     /// Opens a Python binary file object at its current position. The format is detected
     /// from the first bytes.
     fn open_file_object(file: &Bound<'_, PyAny>) -> PyResult<Self> {
-        use audio_samples_io::types::FileType;
         let mut source = PyFileSource::new(file)?;
-        let mut magic = [0u8; FileType::MAGIC_LEN];
+        let mut magic = [0u8; Format::MAGIC_LEN];
         let mut filled = 0;
         while let Some(rest) = magic.get_mut(filled..).filter(|rest| !rest.is_empty()) {
             match source.read(rest).map_err(file_err)? {
@@ -365,8 +359,8 @@ impl PyStreamedAudioReader {
             }
         }
         source.seek(SeekFrom::Start(0)).map_err(file_err)?;
-        let file_type = FileType::from_magic_bytes(magic.get(..filled).unwrap_or(&magic));
-        if !matches!(file_type, FileType::WAV | FileType::FLAC) {
+        let format = Format::detect(magic.get(..filled).unwrap_or(&magic));
+        if !matches!(format, Some(Format::Wav | Format::Flac)) {
             return Err(PyValueError::new_err(
                 "fp: a file object must hold WAV or FLAC data",
             ));
@@ -376,7 +370,7 @@ impl PyStreamedAudioReader {
             PY_READ_CHUNK,
             PY_READ_CHUNK,
         );
-        Self::open_reader(reader, file_type, Path::new("<file object>"))
+        Self::open_reader(reader, format, Path::new("<file object>"))
     }
 
     /// Opens what the `fp` of `read` and `StreamedAudioReader` can be: a path or a binary
@@ -400,12 +394,26 @@ impl PyStreamedAudioReader {
         py: Python<'_>,
         dtype: Option<PySampleType>,
     ) -> PyResult<PyAudioSamples> {
-        let frames = reader_dispatch!(self, |r| AudioStreamReader::remaining_frames(r));
-        let frames = std::num::NonZeroUsize::new(frames)
+        let frames = reader_dispatch!(self, |r| AudioReader::remaining(r)).ok_or_else(|| {
+            PyValueError::new_err(
+                "the header gives no length; read the stream with StreamedAudioReader.frames",
+            )
+        })?;
+        let frames = usize::try_from(frames)
+            .ok()
+            .and_then(std::num::NonZeroUsize::new)
             .ok_or_else(|| PyValueError::new_err("the file holds no audio"))?;
         self.read_frames(py, frames.get(), dtype)?
             .ok_or_else(|| PyValueError::new_err("the file holds no audio"))
     }
+}
+
+/// The error for a file the streaming reader does not read.
+fn unsupported_stream(format: Option<Format>) -> PyErr {
+    let name = format.map_or_else(|| "an unknown format".to_string(), |f| f.to_string());
+    PyValueError::new_err(format!(
+        "Unsupported file format for streaming: {name}; StreamedAudioReader reads WAV and FLAC"
+    ))
 }
 
 /// An I/O error of a Python file object, with the exception it came from when there is one.
@@ -441,51 +449,34 @@ impl PyStreamedAudioReader {
     /// Sample rate in Hz.
     #[getter]
     fn sample_rate(&self) -> PyResult<u32> {
-        match &self.inner {
-            Some(ReaderInner::Wav(r)) => Ok(AudioStreamReader::sample_rate(r)),
-            Some(ReaderInner::Flac(r)) => Ok(AudioStreamReader::sample_rate(r)),
-            None => Err(PyRuntimeError::new_err("streaming reader is closed")),
-        }
+        Ok(self.info()?.sample_rate.get())
     }
 
     /// Number of audio channels.
     #[getter]
-    fn num_channels(&self) -> PyResult<u16> {
-        match &self.inner {
-            Some(ReaderInner::Wav(r)) => Ok(AudioStreamReader::num_channels(r)),
-            Some(ReaderInner::Flac(r)) => Ok(AudioStreamReader::num_channels(r)),
-            None => Err(PyRuntimeError::new_err("streaming reader is closed")),
-        }
+    fn num_channels(&self) -> PyResult<u32> {
+        Ok(self.info()?.channels.get())
     }
 
-    /// Total number of frames in the stream.
+    /// Total number of frames in the stream, or ``None`` while the header gives no length (a
+    /// FLAC stream can leave it out; it is known once a read reaches the end).
     #[getter]
-    fn total_frames(&self) -> PyResult<usize> {
-        match &self.inner {
-            Some(ReaderInner::Wav(r)) => Ok(AudioStreamReader::total_frames(r)),
-            Some(ReaderInner::Flac(r)) => Ok(AudioStreamReader::total_frames(r)),
-            None => Err(PyRuntimeError::new_err("streaming reader is closed")),
-        }
+    fn total_frames(&self) -> PyResult<Option<u64>> {
+        Ok(self.info()?.frames)
     }
 
     /// Current frame position (0-indexed).
     #[getter]
-    fn current_frame(&self) -> PyResult<usize> {
-        match &self.inner {
-            Some(ReaderInner::Wav(r)) => Ok(r.current_frame()),
-            Some(ReaderInner::Flac(r)) => Ok(r.current_frame()),
-            None => Err(PyRuntimeError::new_err("streaming reader is closed")),
-        }
+    fn current_frame(&self) -> PyResult<u64> {
+        self.position()
     }
 
-    /// Number of frames remaining from the current position.
+    /// Number of frames remaining from the current position, or ``None`` while the length is
+    /// not known.
     #[getter]
-    fn remaining_frames(&self) -> PyResult<usize> {
-        match &self.inner {
-            Some(ReaderInner::Wav(r)) => Ok(r.remaining_frames()),
-            Some(ReaderInner::Flac(r)) => Ok(r.remaining_frames()),
-            None => Err(PyRuntimeError::new_err("streaming reader is closed")),
-        }
+    fn remaining_frames(&self) -> PyResult<Option<u64>> {
+        let position = self.position()?;
+        Ok(self.info()?.frames.map(|f| f.saturating_sub(position)))
     }
 
     /// Read up to ``frame_count`` frames and return them as an :class:`AudioSamples`.
@@ -548,11 +539,13 @@ impl PyStreamedAudioReader {
     ///
     /// Raises:
     ///
-    ///     OSError: If the frame is beyond the end of the stream or the seek fails.
+    ///     ValueError: If the frame is beyond the end of the stream.
+    ///     OSError: If the seek fails.
     ///     RuntimeError: If the reader is closed.
     #[pyo3(signature = (frame: "int"))]
-    fn seek_to_frame(&mut self, frame: usize) -> PyResult<()> {
-        reader_dispatch!(self, |r| r.seek_to_frame(frame).map_err(audio_io_err_to_py))
+    fn seek_to_frame(&mut self, frame: u64) -> PyResult<()> {
+        reader_dispatch!(self, |r| AudioReader::seek(r, frame)
+            .map_err(audio_io_err_to_py))
     }
 
     /// Reset the stream to the beginning of the audio data.
@@ -563,7 +556,8 @@ impl PyStreamedAudioReader {
     ///     RuntimeError: If the reader is closed.
     #[pyo3(signature = ())]
     fn reset(&mut self) -> PyResult<()> {
-        reader_dispatch!(self, |r| r.reset().map_err(audio_io_err_to_py))
+        reader_dispatch!(self, |r| AudioReader::seek(r, 0)
+            .map_err(audio_io_err_to_py))
     }
 
     /// Return an iterator yielding fixed-size chunks of ``chunk_frames`` frames.
@@ -712,9 +706,8 @@ impl PyStreamedFrameIterator {
             Some(samples) => {
                 // For overlapping windows seek back so the next window starts at start + hop.
                 if self.hop != self.window {
-                    let next = start + self.hop;
-                    let total = reader.total_frames()?;
-                    if next < total {
+                    let next = start.saturating_add(self.hop as u64);
+                    if reader.total_frames()?.is_none_or(|total| next < total) {
                         reader.seek_to_frame(next)?;
                     }
                 }
@@ -729,36 +722,77 @@ impl PyStreamedFrameIterator {
 // Streaming writers
 // ============================================================================
 
-/// Enum over the concrete file-backed streaming writers (seekable).
-enum WriterInner {
-    Wav(StreamedWavWriter<FileWriter>),
-    Flac(StreamedFlacWriter<FileWriter>),
+/// The writer of a :class:`StreamedAudioWriter` or :class:`WavSink`, and what is known of it
+/// once it is finalized.
+enum WriterState<W> {
+    Open(W),
+    Finalized,
+    Closed,
 }
 
-macro_rules! writer_dispatch {
-    ($self:expr, |$w:ident| $body:expr) => {
-        match &mut $self.inner {
-            Some(WriterInner::Wav($w)) => $body,
-            Some(WriterInner::Flac($w)) => $body,
-            None => return Err(PyRuntimeError::new_err("streaming writer is closed")),
+impl<W> WriterState<W> {
+    /// The open writer, or the error for a finalized or closed one.
+    fn open(&mut self, what: &str) -> PyResult<&mut W> {
+        match self {
+            Self::Open(w) => Ok(w),
+            Self::Finalized => Err(PyRuntimeError::new_err(format!("{what} is finalized"))),
+            Self::Closed => Err(PyRuntimeError::new_err(format!("{what} is closed"))),
         }
-    };
+    }
+
+    /// The error for a closed writer.
+    fn check_not_closed(&self, what: &str) -> PyResult<()> {
+        match self {
+            Self::Closed => Err(PyRuntimeError::new_err(format!("{what} is closed"))),
+            Self::Open(_) | Self::Finalized => Ok(()),
+        }
+    }
+}
+
+impl<W: AudioWriter> WriterState<W> {
+    /// Writes `samples` and returns how many frames that was.
+    fn write(&mut self, py: Python<'_>, samples: &PyAudioSamples, what: &str) -> PyResult<usize> {
+        let w = self.open(what)?;
+        let before = w.frames_written();
+        dispatch_with_view!(samples, py, |audio| {
+            w.write(&audio).map_err(audio_io_err_to_py)
+        })?;
+        Ok(usize::try_from(w.frames_written() - before).unwrap_or(usize::MAX))
+    }
+
+    /// Completes the file, once; later calls do nothing.
+    fn finalize(&mut self) -> PyResult<()> {
+        if let Self::Open(_) = self
+            && let Self::Open(w) = std::mem::replace(self, Self::Finalized)
+        {
+            w.finish().map_err(audio_io_err_to_py)?;
+        }
+        Ok(())
+    }
+
+    /// Completes the file if it is open, and closes the writer.
+    fn close(&mut self) -> PyResult<()> {
+        let result = self.finalize();
+        *self = Self::Closed;
+        result
+    }
 }
 
 /// A streaming audio file writer.
 ///
-/// Encodes :class:`AudioSamples` chunks incrementally to a WAV or FLAC file (chosen from the
-/// extension) without buffering the whole signal. The output sample type is fixed at creation
-/// from ``dtype``. Always :meth:`finalize` (or use the ``with`` block) so format headers are
-/// patched with the final sizes.
+/// Encodes :class:`AudioSamples` chunks incrementally to a file, in the format its extension
+/// names (WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis or AAC), without buffering the whole signal.
+/// The stored sample type is fixed at creation from ``dtype``. Always :meth:`finalize` (or use
+/// the ``with`` block) so format headers are patched with the final sizes.
 ///
 /// Args:
 ///
-///     fp (str | Path): Output path; ``.wav`` or ``.flac`` selects the format.
+///     fp (str | Path): Output path; its extension selects the format.
 ///     channels (int): Number of channels; must be greater than zero.
 ///     sample_rate (int): Sample rate in Hz; must be greater than zero.
-///     dtype (SampleType, optional): Output sample type. Defaults to ``f32``. FLAC supports
-///         only integer types (``i16``/``i24``/``i32``).
+///     dtype (SampleType, optional): Output sample type. Defaults to ``f32``. FLAC stores
+///         16 bits for ``i16`` (and ``u8``) and 24 bits for ``i24`` and ``i32``; float types
+///         are refused. Lossy formats encode from any type.
 ///
 /// Raises:
 ///
@@ -766,10 +800,28 @@ macro_rules! writer_dispatch {
 ///     ValueError: If parameters are invalid or the type/format combination is unsupported.
 #[pyclass(name = "StreamedAudioWriter", module = "audio_samples.io")]
 pub struct PyStreamedAudioWriter {
-    inner: Option<WriterInner>,
+    state: WriterState<StreamedAudioWriter<FileWriter>>,
+    channels: u16,
+    sample_rate: u32,
+    frames_written: u64,
 }
 
-/// Dispatch on a sample type to a `create_streamed_writer::<_, T>` call (WAV).
+impl PyStreamedAudioWriter {
+    const fn from_writer(
+        writer: StreamedAudioWriter<FileWriter>,
+        channels: u16,
+        sample_rate: u32,
+    ) -> Self {
+        Self {
+            state: WriterState::Open(writer),
+            channels,
+            sample_rate,
+            frames_written: 0,
+        }
+    }
+}
+
+/// A streamed WAV writer storing `dtype` (8-bit audio is stored as 16-bit).
 fn make_wav_writer(
     writer: FileWriter,
     channels: u16,
@@ -778,14 +830,55 @@ fn make_wav_writer(
 ) -> PyResult<StreamedWavWriter<FileWriter>> {
     let r = match dtype {
         PySampleType::U8 | PySampleType::I16 => {
-            create_streamed_writer::<_, i16>(writer, channels, sample_rate)
+            StreamedWavWriter::new_i16(writer, channels, sample_rate)
         }
-        PySampleType::I24 => create_streamed_writer::<_, I24>(writer, channels, sample_rate),
-        PySampleType::I32 => create_streamed_writer::<_, i32>(writer, channels, sample_rate),
-        PySampleType::F32 => create_streamed_writer::<_, f32>(writer, channels, sample_rate),
-        PySampleType::F64 => create_streamed_writer::<_, f64>(writer, channels, sample_rate),
+        PySampleType::I24 => StreamedWavWriter::new_i24(writer, channels, sample_rate),
+        PySampleType::I32 => StreamedWavWriter::new_i32(writer, channels, sample_rate),
+        PySampleType::F32 => StreamedWavWriter::new_f32(writer, channels, sample_rate),
+        PySampleType::F64 => StreamedWavWriter::new_f64(writer, channels, sample_rate),
     };
     r.map_err(audio_io_err_to_py)
+}
+
+/// A streamed writer of a format other than WAV and FLAC, through `audio_samples_io`'s
+/// dispatch on the extension.
+fn make_other_writer(
+    path: &Path,
+    channels: u16,
+    sample_rate: u32,
+    dtype: PySampleType,
+) -> PyResult<StreamedAudioWriter<FileWriter>> {
+    let channels = NonZeroU32::new(u32::from(channels))
+        .ok_or_else(|| PyValueError::new_err("channels must be greater than zero"))?;
+    let sample_rate = nzu32_sr(sample_rate)?;
+    let opts = WriteOptions::new();
+    let r = match dtype {
+        PySampleType::U8 => {
+            audio_samples_io::create_stream_with::<_, u8>(path, channels, sample_rate, &opts)
+        }
+        PySampleType::I16 => {
+            audio_samples_io::create_stream_with::<_, i16>(path, channels, sample_rate, &opts)
+        }
+        PySampleType::I24 => {
+            audio_samples_io::create_stream_with::<_, I24>(path, channels, sample_rate, &opts)
+        }
+        PySampleType::I32 => {
+            audio_samples_io::create_stream_with::<_, i32>(path, channels, sample_rate, &opts)
+        }
+        PySampleType::F32 => {
+            audio_samples_io::create_stream_with::<_, f32>(path, channels, sample_rate, &opts)
+        }
+        PySampleType::F64 => {
+            audio_samples_io::create_stream_with::<_, f64>(path, channels, sample_rate, &opts)
+        }
+    };
+    r.map_err(audio_io_err_to_py)
+}
+
+/// Creates the file at `path` behind a 256 KiB buffer.
+fn create_file(path: &Path) -> PyResult<FileWriter> {
+    let file = File::create(path).map_err(|e| audio_io_err_to_py(e.into()))?;
+    Ok(BufWriter::with_capacity(256 * 1024, file))
 }
 
 #[pymethods]
@@ -800,27 +893,31 @@ impl PyStreamedAudioWriter {
         sample_rate: u32,
         dtype: Option<PySampleType>,
     ) -> PyResult<Self> {
-        let fp = fp.to_string_lossy();
-        let fp: &str = &fp;
         let dtype = dtype.unwrap_or(PySampleType::F32);
-        let path = Path::new(fp);
-        let file = File::create(path).map_err(|e| audio_io_err_to_py(e.into()))?;
-        let writer = BufWriter::with_capacity(256 * 1024, file);
-        let inner = match audio_samples_io::types::FileType::from_path(path) {
-            audio_samples_io::types::FileType::WAV => {
-                WriterInner::Wav(make_wav_writer(writer, channels, sample_rate, dtype)?)
+        let path = fp.as_path();
+        let writer = match Format::from_path(path) {
+            Some(Format::Wav) => StreamedAudioWriter::Wav(make_wav_writer(
+                create_file(path)?,
+                channels,
+                sample_rate,
+                dtype,
+            )?),
+            Some(Format::Flac) => {
+                let sample_type = flac_validated_type(dtype)?;
+                StreamedAudioWriter::Flac(
+                    StreamedFlacWriter::new(
+                        create_file(path)?,
+                        channels,
+                        sample_rate,
+                        sample_type,
+                        audio_samples_io::CompressionLevel::default(),
+                    )
+                    .map_err(audio_io_err_to_py)?,
+                )
             }
-            audio_samples_io::types::FileType::FLAC => {
-                let w = create_streamed_flac_for(writer, channels, sample_rate, dtype)?;
-                WriterInner::Flac(w)
-            }
-            other => {
-                return Err(PyValueError::new_err(format!(
-                    "Unsupported output format for streaming write: {other:?}"
-                )));
-            }
+            _ => make_other_writer(path, channels, sample_rate, dtype)?,
         };
-        Ok(Self { inner: Some(inner) })
+        Ok(Self::from_writer(writer, channels, sample_rate))
     }
 
     /// Create a streaming FLAC writer with an explicit compression level.
@@ -853,27 +950,29 @@ impl PyStreamedAudioWriter {
         compression: Option<PyCompressionLevel>,
         dtype: Option<PySampleType>,
     ) -> PyResult<Self> {
-        let fp = fp.to_string_lossy();
-        let fp: &str = &fp;
         let dtype = dtype.unwrap_or(PySampleType::I16);
-        let path = Path::new(fp);
-        if audio_samples_io::types::FileType::from_path(path)
-            != audio_samples_io::types::FileType::FLAC
-        {
+        let path = fp.as_path();
+        if Format::from_path(path) != Some(Format::Flac) {
             return Err(PyValueError::new_err(
                 "create_flac requires a .flac output path",
             ));
         }
-        let file = File::create(path).map_err(|e| audio_io_err_to_py(e.into()))?;
-        let writer = BufWriter::with_capacity(256 * 1024, file);
         let sample_type = flac_validated_type(dtype)?;
         let level =
             compression.map_or_else(audio_samples_io::CompressionLevel::default, |c| c.inner);
-        let w = StreamedFlacWriter::new(writer, channels, sample_rate, sample_type, level)
-            .map_err(audio_io_err_to_py)?;
-        Ok(Self {
-            inner: Some(WriterInner::Flac(w)),
-        })
+        let w = StreamedFlacWriter::new(
+            create_file(path)?,
+            channels,
+            sample_rate,
+            sample_type,
+            level,
+        )
+        .map_err(audio_io_err_to_py)?;
+        Ok(Self::from_writer(
+            StreamedAudioWriter::Flac(w),
+            channels,
+            sample_rate,
+        ))
     }
 
     /// Write a chunk of audio frames to the stream.
@@ -892,31 +991,29 @@ impl PyStreamedAudioWriter {
     /// Raises:
     ///
     ///     RuntimeError: If the writer is closed or already finalized.
-    ///     ValueError: If the channel count does not match.
+    ///     ValueError: If the channel count or sample rate does not match.
     ///     OSError: If the underlying write fails.
     #[pyo3(signature = (samples: "AudioSamples"))]
     fn write_frames(&mut self, py: Python<'_>, samples: &PyAudioSamples) -> PyResult<usize> {
-        writer_dispatch!(self, |w| {
-            dispatch_with_view!(samples, py, |audio| {
-                w.write_frames(&audio).map_err(audio_io_err_to_py)
-            })
-        })
+        let frames = self.state.write(py, samples, "streaming writer")?;
+        self.frames_written += frames as u64;
+        Ok(frames)
     }
 
     /// Flush buffered data to the underlying file without finalizing.
     ///
     /// Raises:
     ///
-    ///     RuntimeError: If the writer is closed.
+    ///     RuntimeError: If the writer is closed or finalized.
     ///     OSError: If the flush fails.
     #[pyo3(signature = ())]
     fn flush(&mut self) -> PyResult<()> {
-        writer_dispatch!(self, |w| w.flush().map_err(audio_io_err_to_py))
+        AudioWriter::flush(self.state.open("streaming writer")?).map_err(audio_io_err_to_py)
     }
 
     /// Finalize the stream, patching format headers with final sizes.
     ///
-    /// Must be called exactly once when writing is done (idempotent). After finalizing,
+    /// Must be called once when writing is done; later calls do nothing. After finalizing,
     /// further :meth:`write_frames` calls fail.
     ///
     /// Raises:
@@ -925,47 +1022,36 @@ impl PyStreamedAudioWriter {
     ///     OSError: If the underlying seek/flush fails.
     #[pyo3(signature = ())]
     fn finalize(&mut self) -> PyResult<()> {
-        writer_dispatch!(self, |w| w.finalize().map_err(audio_io_err_to_py))
+        self.state.check_not_closed("streaming writer")?;
+        self.state.finalize()
     }
 
     /// Whether the stream has been finalized.
     #[getter]
     fn is_finalized(&self) -> PyResult<bool> {
-        match &self.inner {
-            Some(WriterInner::Wav(w)) => Ok(w.is_finalized()),
-            Some(WriterInner::Flac(w)) => Ok(w.is_finalized()),
-            None => Err(PyRuntimeError::new_err("streaming writer is closed")),
-        }
+        self.state.check_not_closed("streaming writer")?;
+        Ok(matches!(self.state, WriterState::Finalized))
     }
 
     /// Number of frames written so far.
     #[getter]
-    fn frames_written(&self) -> PyResult<usize> {
-        match &self.inner {
-            Some(WriterInner::Wav(w)) => Ok(w.frames_written()),
-            Some(WriterInner::Flac(w)) => Ok(w.frames_written()),
-            None => Err(PyRuntimeError::new_err("streaming writer is closed")),
-        }
+    fn frames_written(&self) -> PyResult<u64> {
+        self.state.check_not_closed("streaming writer")?;
+        Ok(self.frames_written)
     }
 
     /// Sample rate the writer was configured with, in Hz.
     #[getter]
     fn sample_rate(&self) -> PyResult<u32> {
-        match &self.inner {
-            Some(WriterInner::Wav(w)) => Ok(AudioStreamWriter::sample_rate(w)),
-            Some(WriterInner::Flac(w)) => Ok(AudioStreamWriter::sample_rate(w)),
-            None => Err(PyRuntimeError::new_err("streaming writer is closed")),
-        }
+        self.state.check_not_closed("streaming writer")?;
+        Ok(self.sample_rate)
     }
 
     /// Number of channels the writer was configured with.
     #[getter]
     fn num_channels(&self) -> PyResult<u16> {
-        match &self.inner {
-            Some(WriterInner::Wav(w)) => Ok(AudioStreamWriter::num_channels(w)),
-            Some(WriterInner::Flac(w)) => Ok(AudioStreamWriter::num_channels(w)),
-            None => Err(PyRuntimeError::new_err("streaming writer is closed")),
-        }
+        self.state.check_not_closed("streaming writer")?;
+        Ok(self.channels)
     }
 
     /// Finalize (if not already) and release the file handle. Idempotent.
@@ -975,15 +1061,7 @@ impl PyStreamedAudioWriter {
     ///     OSError: If finalization fails.
     #[pyo3(signature = ())]
     fn close(&mut self) -> PyResult<()> {
-        if let Some(inner) = &mut self.inner {
-            let res = match inner {
-                WriterInner::Wav(w) => w.finalize(),
-                WriterInner::Flac(w) => w.finalize(),
-            };
-            self.inner = None;
-            res.map_err(audio_io_err_to_py)?;
-        }
-        Ok(())
+        self.state.close()
     }
 
     /// Enter the context manager, returning ``self``.
@@ -1017,24 +1095,6 @@ fn flac_validated_type(dtype: PySampleType) -> PyResult<audio_samples_io::Valida
     }
 }
 
-/// Build a default-compression FLAC streaming writer for the given dtype.
-fn create_streamed_flac_for(
-    writer: FileWriter,
-    channels: u16,
-    sample_rate: u32,
-    dtype: PySampleType,
-) -> PyResult<StreamedFlacWriter<FileWriter>> {
-    let sample_type = flac_validated_type(dtype)?;
-    StreamedFlacWriter::new(
-        writer,
-        channels,
-        sample_rate,
-        sample_type,
-        audio_samples_io::CompressionLevel::default(),
-    )
-    .map_err(audio_io_err_to_py)
-}
-
 /// A non-seekable streaming WAV writer ("sink").
 ///
 /// Writes a WAV stream to a file opened in append/write mode where seeking back to patch the
@@ -1056,7 +1116,8 @@ fn create_streamed_flac_for(
 ///     ValueError: If parameters are invalid.
 #[pyclass(name = "WavSink", module = "audio_samples.io")]
 pub struct PyWavSink {
-    inner: Option<WavSink<File>>,
+    state: WriterState<WavSink<File>>,
+    frames_written: u64,
 }
 
 #[pymethods]
@@ -1071,26 +1132,27 @@ impl PyWavSink {
         dtype: Option<PySampleType>,
         total_frames: Option<usize>,
     ) -> PyResult<Self> {
-        let fp = fp.to_string_lossy();
-        let fp: &str = &fp;
-        let dtype = dtype.unwrap_or(PySampleType::I16);
-        let sample_type = match dtype {
-            PySampleType::U8 => audio_samples_io::ValidatedSampleType::U8,
-            PySampleType::I16 => audio_samples_io::ValidatedSampleType::I16,
-            PySampleType::I24 => audio_samples_io::ValidatedSampleType::I24,
-            PySampleType::I32 => audio_samples_io::ValidatedSampleType::I32,
-            PySampleType::F32 => audio_samples_io::ValidatedSampleType::F32,
-            PySampleType::F64 => audio_samples_io::ValidatedSampleType::F64,
+        use audio_samples_io::ValidatedSampleType as V;
+        // 8-bit audio is stored as 16-bit.
+        let sample_type = match dtype.unwrap_or(PySampleType::I16) {
+            PySampleType::U8 | PySampleType::I16 => V::I16,
+            PySampleType::I24 => V::I24,
+            PySampleType::I32 => V::I32,
+            PySampleType::F32 => V::F32,
+            PySampleType::F64 => V::F64,
         };
         let file = FsOpenOptions::new()
             .write(true)
             .create(true)
             .truncate(true)
-            .open(Path::new(fp))
+            .open(fp.as_path())
             .map_err(|e| audio_io_err_to_py(e.into()))?;
-        let sink =
-            create_streamed_sink_typed(file, channels, sample_rate, sample_type, total_frames)?;
-        Ok(Self { inner: Some(sink) })
+        let sink = WavSink::new(file, channels, sample_rate, sample_type, total_frames)
+            .map_err(audio_io_err_to_py)?;
+        Ok(Self {
+            state: WriterState::Open(sink),
+            frames_written: 0,
+        })
     }
 
     /// Write a chunk of audio frames to the sink.
@@ -1110,50 +1172,36 @@ impl PyWavSink {
     ///     OSError: If the write fails.
     #[pyo3(signature = (samples: "AudioSamples"))]
     fn write_frames(&mut self, py: Python<'_>, samples: &PyAudioSamples) -> PyResult<usize> {
-        match &mut self.inner {
-            Some(sink) => dispatch_with_view!(samples, py, |audio| {
-                sink.write_frames(&audio).map_err(audio_io_err_to_py)
-            }),
-            None => Err(PyRuntimeError::new_err("sink is closed")),
-        }
+        let frames = self.state.write(py, samples, "sink")?;
+        self.frames_written += frames as u64;
+        Ok(frames)
     }
 
     /// Flush buffered data to the underlying file.
     #[pyo3(signature = ())]
     fn flush(&mut self) -> PyResult<()> {
-        let Some(sink) = &mut self.inner else {
-            return Err(PyRuntimeError::new_err("sink is closed"));
-        };
-        sink.flush().map_err(audio_io_err_to_py)
+        AudioWriter::flush(self.state.open("sink")?).map_err(audio_io_err_to_py)
     }
 
-    /// Finalize the sink (idempotent). For a declared-length sink this verifies the count.
+    /// Finalize the sink; later calls do nothing. For a declared-length sink this verifies the
+    /// count.
     #[pyo3(signature = ())]
     fn finalize(&mut self) -> PyResult<()> {
-        let Some(sink) = &mut self.inner else {
-            return Err(PyRuntimeError::new_err("sink is closed"));
-        };
-        sink.finalize().map_err(audio_io_err_to_py)
+        self.state.check_not_closed("sink")?;
+        self.state.finalize()
     }
 
     /// Number of frames written so far.
     #[getter]
-    fn frames_written(&self) -> PyResult<usize> {
-        self.inner.as_ref().map_or_else(
-            || Err(PyRuntimeError::new_err("sink is closed")),
-            |sink| Ok(sink.frames_written()),
-        )
+    fn frames_written(&self) -> PyResult<u64> {
+        self.state.check_not_closed("sink")?;
+        Ok(self.frames_written)
     }
 
     /// Finalize (if needed) and release the file handle. Idempotent.
     #[pyo3(signature = ())]
     fn close(&mut self) -> PyResult<()> {
-        if let Some(sink) = &mut self.inner {
-            let res = sink.finalize();
-            self.inner = None;
-            res.map_err(audio_io_err_to_py)?;
-        }
-        Ok(())
+        self.state.close()
     }
 
     const fn __enter__(slf: Py<Self>) -> Py<Self> {
@@ -1170,23 +1218,4 @@ impl PyWavSink {
         self.close()?;
         Ok(false)
     }
-}
-
-/// Build a `WavSink` for a runtime sample type, dispatching to the generic crate helper.
-fn create_streamed_sink_typed(
-    file: File,
-    channels: u16,
-    sample_rate: u32,
-    sample_type: audio_samples_io::ValidatedSampleType,
-    total_frames: Option<usize>,
-) -> PyResult<WavSink<File>> {
-    use audio_samples_io::ValidatedSampleType as V;
-    let r = match sample_type {
-        V::U8 | V::I16 => create_streamed_sink::<_, i16>(file, channels, sample_rate, total_frames),
-        V::I24 => create_streamed_sink::<_, I24>(file, channels, sample_rate, total_frames),
-        V::I32 => create_streamed_sink::<_, i32>(file, channels, sample_rate, total_frames),
-        V::F32 => create_streamed_sink::<_, f32>(file, channels, sample_rate, total_frames),
-        V::F64 => create_streamed_sink::<_, f64>(file, channels, sample_rate, total_frames),
-    };
-    r.map_err(audio_io_err_to_py)
 }
