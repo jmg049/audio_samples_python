@@ -7,7 +7,8 @@
 #     to it, for the golden fixtures the tests read;
 #   - one job per target and Python version, so a job only compiles once;
 #   - tests run on the built wheel, on a machine without Rust or the sources;
-#   - publishing uses trusted publishing and only runs for a v* tag;
+#   - publishing uploads with uv through trusted publishing, and only runs for a
+#     v* tag;
 #   - the Python versions are in one place (the `config` job), including the
 #     free-threaded 3.14t.
 #
@@ -305,9 +306,11 @@ jobs:
             exit 1
           done
 
+  # Only a pushed v* tag uploads. A workflow_dispatch run or a push to
+  # wheels-test stops before this job. PyPI trusted publisher: owner jmg049,
+  # repository audio_samples_python, workflow wheels.yml, environment pypi.
   publish:
-    name: Publish to PyPI
-    # Only a pushed v* tag publishes. A workflow_dispatch run stops before this job.
+    name: Upload to PyPI
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [ci, linux, test-manylinux, test-musllinux, macos-windows, sdist]
     runs-on: ubuntu-24.04
@@ -319,17 +322,26 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          path: artifacts
+          path: dist
           pattern: "*"
           merge-multiple: true
-      - name: Tag matches the package version
+      # Every file carries the version of the tag, so a tag that does not match
+      # Cargo.toml uploads nothing.
+      - name: Check the files against the tag
         run: |
           version="${GITHUB_REF_NAME#v}"
-          ls artifacts
-          test -f "artifacts/audio_samples-${version}.tar.gz"
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: artifacts
+          ls dist
+          test -f "dist/audio_samples-${version}.tar.gz"
+          for file in dist/*; do
+            case "$(basename "$file")" in
+              *-"$version"-* | *-"$version".tar.gz) ;;
+              *) echo "::error::$file does not carry version $version"; exit 1 ;;
+            esac
+          done
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Files already on PyPI are skipped, so a re-run after a partial upload finishes it.
+      - name: Upload
+        run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/audio-samples/ dist/*
 
   release:
     name: GitHub Release
