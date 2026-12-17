@@ -2253,7 +2253,8 @@ impl PyAudioSamples {
     ///
     /// Never raises: on any failure it returns ``None`` and Jupyter falls back
     /// to the plain-text ``repr``.
-    fn _repr_html_(slf: &Bound<'_, Self>) -> Option<String> {
+    #[pyo3(name = "_repr_html_")]
+    fn repr_html(slf: &Bound<'_, Self>) -> Option<String> {
         let py = slf.py();
         py.import("audio_samples._display")
             .and_then(|m| m.getattr("repr_html")?.call1((slf,))?.extract::<String>())
