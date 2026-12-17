@@ -22,7 +22,7 @@ When audio is held as a bare array, the caller keeps track of the sample rate, c
 audio_samples
 ├── core types, signal generation, DSP, analysis
 ├── audio_samples_io
-│   └── file I/O: read and write WAV and FLAC
+│   └── file I/O: read and write WAV, FLAC, AIFF, MP3, Ogg and AAC
 ├── audio_samples_python
 │   └── python bindings via PyO3
 ├── audio_samples_streaming
@@ -34,7 +34,7 @@ audio_samples
 | Crate | What it provides | Start here if... |
 |---|---|---|
 | [`audio_samples`](https://crates.io/crates/audio_samples) | `AudioSamples<T>`, core types, signal generation, DSP, analysis | You need in-memory audio representations or signal processing primitives |
-| [`audio_samples_io`](https://crates.io/crates/audio_samples_io) | Read and write WAV and FLAC files | You need to load or save audio files with minimal setup |
+| [`audio_samples_io`](https://crates.io/crates/audio_samples_io) | Read and write WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis and AAC files | You need to load or save audio files with minimal setup |
 | [`audio_samples_python`](https://pypi.org/project/audio_samples/) | Python bindings via PyO3 and NumPy interop | You want to use the library from Python or integrate with Python workflows |
 | [`audio_samples_streaming`](https://crates.io/crates/audio_samples_streaming) | Chunk-based streaming, real-time device I/O, async pipelines | You need real-time audio processing or streaming pipelines |
 | [`audio_samples_ml`](https://github.com/jmg049/audio_samples_ml) | Speech-to-text (STT) and text-to-speech (TTS) integrations | You want to integrate transcription or synthesis into your audio pipeline |

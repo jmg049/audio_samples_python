@@ -1,5 +1,5 @@
 """
-Reading, writing and streaming audio files (WAV and FLAC).
+Reading, writing and streaming audio files.
 """
 
 from . import AudioSamples
@@ -10,12 +10,17 @@ __all__ = ["AudioInfo", "CompressionLevel", "CuePoint", "InfoMetadata", "StreamI
 @final
 class AudioInfo:
     """
-    Audio file information structure
+    What an audio file holds, read from its header.
     """
     @property
-    def bits_per_sample(self, /) -> int:
+    def bitrate(self, /) -> int | None:
         """
-        Bits per sample
+        Bit rate in bits per second, where the header gives one
+        """
+    @property
+    def bits_per_sample(self, /) -> int | None:
+        """
+        Bits per stored sample, or ``None`` for a lossy codec, which stores none
         """
     @property
     def channels(self, /) -> int:
@@ -23,14 +28,25 @@ class AudioInfo:
         Number of audio channels
         """
     @property
-    def duration(self, /) -> float:
+    def codec(self, /) -> str:
         """
-        Duration in seconds
+        The codec inside the container, such as ``"pcm"``, ``"flac"`` or ``"opus"``
         """
     @property
-    def num_samples(self, /) -> int:
+    def duration(self, /) -> float | None:
         """
-        Total number of samples per channel
+        Duration in seconds, or ``None`` when the header gives no length
+        """
+    @property
+    def format(self, /) -> str:
+        """
+        The container format, such as ``"wav"``, ``"flac"`` or ``"mp3"``
+        """
+    @property
+    def num_samples(self, /) -> int | None:
+        """
+        Total number of samples, all channels together, or ``None`` when the header gives no
+        length
         """
     @property
     def sample_rate(self, /) -> int:
@@ -330,9 +346,10 @@ class StreamedAudioReader:
             OSError: If reading fails or the data is corrupt.
         """
     @property
-    def remaining_frames(self, /) -> int:
+    def remaining_frames(self, /) -> int | None:
         """
-        Number of frames remaining from the current position.
+        Number of frames remaining from the current position, or ``None`` while the length is
+        not known.
         """
     def reset(self, /) -> None:
         """
@@ -374,13 +391,15 @@ class StreamedAudioReader:
 
         Raises:
 
-            OSError: If the frame is beyond the end of the stream or the seek fails.
+            ValueError: If the frame is beyond the end of the stream.
+            OSError: If the seek fails.
             RuntimeError: If the reader is closed.
         """
     @property
-    def total_frames(self, /) -> int:
+    def total_frames(self, /) -> int | None:
         """
-        Total number of frames in the stream.
+        Total number of frames in the stream, or ``None`` while the header gives no length (a
+        FLAC stream can leave it out; it is known once a read reaches the end).
         """
     def windows(self, /, window: "int", hop: "int", dtype: "SampleType | None" = None) -> StreamedFrameIterator:
         """
@@ -411,18 +430,19 @@ class StreamedAudioWriter:
     """
     A streaming audio file writer.
 
-    Encodes :class:`AudioSamples` chunks incrementally to a WAV or FLAC file (chosen from the
-    extension) without buffering the whole signal. The output sample type is fixed at creation
-    from ``dtype``. Always :meth:`finalize` (or use the ``with`` block) so format headers are
-    patched with the final sizes.
+    Encodes :class:`AudioSamples` chunks incrementally to a file, in the format its extension
+    names (WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis or AAC), without buffering the whole signal.
+    The stored sample type is fixed at creation from ``dtype``. Always :meth:`finalize` (or use
+    the ``with`` block) so format headers are patched with the final sizes.
 
     Args:
 
-        fp (str | Path): Output path; ``.wav`` or ``.flac`` selects the format.
+        fp (str | Path): Output path; its extension selects the format.
         channels (int): Number of channels; must be greater than zero.
         sample_rate (int): Sample rate in Hz; must be greater than zero.
-        dtype (SampleType, optional): Output sample type. Defaults to ``f32``. FLAC supports
-            only integer types (``i16``/``i24``/``i32``).
+        dtype (SampleType, optional): Output sample type. Defaults to ``f32``. FLAC stores
+            16 bits for ``i16`` (and ``u8``) and 24 bits for ``i24`` and ``i32``; float types
+            are refused. Lossy formats encode from any type.
 
     Raises:
 
@@ -477,7 +497,7 @@ class StreamedAudioWriter:
         """
         Finalize the stream, patching format headers with final sizes.
 
-        Must be called exactly once when writing is done (idempotent). After finalizing,
+        Must be called once when writing is done; later calls do nothing. After finalizing,
         further :meth:`write_frames` calls fail.
 
         Raises:
@@ -491,7 +511,7 @@ class StreamedAudioWriter:
 
         Raises:
 
-            RuntimeError: If the writer is closed.
+            RuntimeError: If the writer is closed or finalized.
             OSError: If the flush fails.
         """
     @property
@@ -532,7 +552,7 @@ class StreamedAudioWriter:
         Raises:
 
             RuntimeError: If the writer is closed or already finalized.
-            ValueError: If the channel count does not match.
+            ValueError: If the channel count or sample rate does not match.
             OSError: If the underlying write fails.
         """
 
@@ -661,7 +681,8 @@ class WavSink:
         """
     def finalize(self, /) -> None:
         """
-        Finalize the sink (idempotent). For a declared-length sink this verifies the count.
+        Finalize the sink; later calls do nothing. For a declared-length sink this verifies the
+        count.
         """
     def flush(self, /) -> None:
         """
@@ -737,7 +758,10 @@ def peek_native_type(fp: "str | Path") -> str:
 
 def read(fp: "str|Path|BinaryIO", as_type: "SampleType | None" = None) -> AudioSamples:
     """
-    Read an audio file (WAV or FLAC) and return an ``AudioSamples``.
+    Read an audio file and return an ``AudioSamples``.
+
+    A path can name a WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis or AAC (MP4, ADTS) file; a file
+    object must hold WAV or FLAC.
 
     Args:
 
@@ -763,7 +787,7 @@ def read_and_resample(fp: "str | Path", target_sr: "int", quality: "ResamplingQu
     """
     Read an audio file and resample it to a target sample rate in one call.
 
-    Reads the entire file (auto-detecting WAV/FLAC), then resamples to ``target_sr``.
+    Reads the entire file, in any format :func:`read` takes, then resamples to ``target_sr``.
     The resampler is the same as ``AudioSamples.resample``: delay-free, exactly
     ``ceil(n * target_sr / file_sr)`` samples per channel.
 

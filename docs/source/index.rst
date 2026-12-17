@@ -48,7 +48,7 @@ Key Features
 - **Multi-channel Support**: mono, stereo and multi-channel audio
 - **Real-time Analysis**: Spectral analysis, statistics, and audio metrics
 - **Audio Effects**: Fading, normalization, filtering, and more
-- **Fast I/O**: WAV and FLAC reading and writing
+- **Fast I/O**: WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis and AAC reading and writing
 
 Why AudioSamples?
 -----------------

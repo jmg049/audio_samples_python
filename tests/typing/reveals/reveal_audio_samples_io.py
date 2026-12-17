@@ -64,6 +64,15 @@ def r_AudioInfo__duration__1(self_: AudioInfo) -> None:
 def r_AudioInfo__sample_type__1(self_: AudioInfo) -> None:
     reveal_type(self_.sample_type)
 
+def r_AudioInfo__format__1(self_: AudioInfo) -> None:
+    reveal_type(self_.format)
+
+def r_AudioInfo__codec__1(self_: AudioInfo) -> None:
+    reveal_type(self_.codec)
+
+def r_AudioInfo__bitrate__1(self_: AudioInfo) -> None:
+    reveal_type(self_.bitrate)
+
 def r_info__1(fp: str) -> None:
     reveal_type(info(fp))
 

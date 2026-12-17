@@ -74,7 +74,7 @@ use audio_samples::NdResult;
 use audio_samples::traits::StandardSample;
 use audio_samples::{AudioData, AudioSamples, I24};
 use audio_samples::{AudioEditing, AudioTypeConversion, ConvertTo};
-use audio_samples_io::AudioIOError;
+use audio_samples_io::Error as IoError;
 use non_empty_slice::NonEmptyVec;
 use numpy::{
     Element, IntoPyArray, PyArray1, PyArray2, PyArrayDescr, PyArrayDescrMethods, PyArrayMethods,
@@ -719,64 +719,38 @@ pub(crate) fn io_error_to_py(err: &std::io::Error, path: Option<&str>) -> PyErr 
 
 /// Convert an audio file error. `path` (when known) is attached to
 /// file-not-found errors and named in the message.
-pub(crate) fn audio_io_err_to_py_at(e: AudioIOError, path: Option<&str>) -> PyErr {
-    use pyo3::exceptions::{PyIOError, PyRuntimeError, PyValueError};
+pub(crate) fn audio_io_err_to_py_at(e: IoError, path: Option<&str>) -> PyErr {
+    use pyo3::exceptions::PyValueError;
 
     match e {
-        AudioIOError::Io(io_err) => io_error_to_py(&io_err, path),
-        AudioIOError::AudioSamples(as_err) => audio_err_to_py(as_err),
-        AudioIOError::CorruptedData {
-            description,
-            details,
-            position: _,
-        } => make_audio_err(
-            "AudioFormatError",
-            format!("Corrupted data: {description} - {details}"),
+        IoError::Io(io_err) => io_error_to_py(&io_err, path),
+        IoError::Core(as_err) => audio_err_to_py(*as_err),
+        IoError::InvalidInput(msg) => make_audio_err(
+            "AudioParameterError",
+            msg.into_string(),
             None,
             None,
             PyValueError::new_err,
         ),
-        AudioIOError::WavError(wav_err) => make_audio_err(
-            "AudioRuntimeError",
-            format!("WAV error: {wav_err}"),
-            None,
-            None,
-            PyRuntimeError::new_err,
-        ),
-        AudioIOError::SeekError(msg) | AudioIOError::EndOfStream(msg) => {
-            make_audio_err("AudioIOError", msg, None, None, PyIOError::new_err)
-        }
-        AudioIOError::MissingFeature(msg) => make_audio_err(
+        IoError::FeatureDisabled { .. } => make_audio_err(
             "AudioFeatureError",
-            format!("Missing feature: {msg}"),
-            None,
-            None,
-            PyRuntimeError::new_err,
-        ),
-        AudioIOError::UnsupportedFormat(msg) => {
-            // The io crate already prefixes some messages; avoid doubling it.
-            let msg = msg
-                .strip_prefix("Unsupported format: ")
-                .map_or_else(|| msg.clone(), str::to_string);
-            make_audio_err(
-                "AudioFormatError",
-                format!("Unsupported format: {msg} (supported: WAV, FLAC)"),
-                None,
-                None,
-                PyValueError::new_err,
-            )
-        }
-        AudioIOError::FlacError(_) => make_audio_err(
-            "AudioRuntimeError",
             e.to_string(),
             None,
             None,
             PyRuntimeError::new_err,
         ),
+        // Malformed data and formats or options this build does not handle.
+        _ => make_audio_err(
+            "AudioFormatError",
+            e.to_string(),
+            None,
+            None,
+            PyValueError::new_err,
+        ),
     }
 }
 
-fn audio_io_err_to_py(e: AudioIOError) -> PyErr {
+fn audio_io_err_to_py(e: IoError) -> PyErr {
     audio_io_err_to_py_at(e, None)
 }
 
@@ -792,9 +766,9 @@ pub(crate) fn ensure_file_exists(path: &str) -> PyResult<()> {
 /// Raise the read-path error: missing files become `FileNotFoundError`,
 /// anything else an `AudioDecodeError` (a `TypeError`) with
 /// `context` as the message prefix.
-pub(crate) fn audio_read_err_to_py(e: AudioIOError, path: &str, context: &str) -> PyErr {
+pub(crate) fn audio_read_err_to_py(e: IoError, path: &str, context: &str) -> PyErr {
     match e {
-        AudioIOError::Io(ref io_err) if io_err.kind() == std::io::ErrorKind::NotFound => {
+        IoError::Io(ref io_err) if io_err.kind() == std::io::ErrorKind::NotFound => {
             io_error_to_py(io_err, Some(path))
         }
         other => make_audio_err(

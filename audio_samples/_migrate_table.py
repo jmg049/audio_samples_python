@@ -227,9 +227,9 @@ _e(
     "path | sr mono offset duration dtype res_type",
     ("io.read", "io.read_and_resample"),
     WITH_DIFFERENCES,
-    "WAV and FLAC only (librosa: every libsndfile format, also MP3 and Ogg); a path or a binary file object.",
+    "A path to a WAV, FLAC, AIFF, MP3, Ogg Opus, Ogg Vorbis or AAC file, or a binary file object holding WAV or FLAC (librosa: every libsndfile format).",
     options={
-        "path": Renamed("fp", "A path to a WAV or FLAC file, or a binary file object holding one."),
+        "path": Renamed("fp", "A path to an audio file, or a binary file object holding WAV or FLAC."),
         "sr": Default(
             22050,
             "the file's own rate",
