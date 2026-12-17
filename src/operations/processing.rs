@@ -362,8 +362,8 @@ impl PyAudioSamples {
     /// Returns:
     ///
     ///     numpy.ndarray: Time on the last axis.
-    #[pyo3(signature = (target_sample_rate, quality, gain = None))]
-    fn _resample_array<'py>(
+    #[pyo3(name = "_resample_array", signature = (target_sample_rate, quality, gain = None))]
+    fn resample_array<'py>(
         &self,
         py: Python<'py>,
         target_sample_rate: Int,

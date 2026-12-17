@@ -139,6 +139,7 @@ impl PyAudioSamples {
     ///
     ///     int: The number of frames written.
     #[pyo3(
+        name = "_stft_matrix_into",
         signature = (out, *, n_fft = Int(2048), hop_length = None, win_length = None, window = WindowArg(Window::Hann), center = true, pad_mode = "constant"),
         text_signature = "($self, out, *, n_fft=2048, hop_length=None, win_length=None, window='hann', center=True, pad_mode='constant')"
     )]
@@ -146,7 +147,7 @@ impl PyAudioSamples {
         clippy::too_many_arguments,
         reason = "the Python signature has 7 parameters"
     )]
-    fn _stft_matrix_into<'py>(
+    fn stft_matrix_into<'py>(
         &self,
         py: Python<'py>,
         out: &Bound<'py, PyAny>,

@@ -341,7 +341,8 @@ impl PyExplainDoc {
     /// No ``_repr_html_`` is defined on purpose: Jupyter prefers HTML over
     /// Markdown when both exist, and the HTML fragment carries no MathJax
     /// delimiters.
-    fn _repr_markdown_(&self) -> String {
+    #[pyo3(name = "_repr_markdown_")]
+    fn repr_markdown(&self) -> String {
         self.inner.to_markdown()
     }
 }
