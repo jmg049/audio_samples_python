@@ -256,7 +256,7 @@ def _assert_reveals(revealed: dict[int, str], tool: str) -> None:
 @pytest.fixture(scope="module")
 def reveal_file(tmp_path_factory):
     path = tmp_path_factory.mktemp("reveal") / "reveal.py"
-    path.write_text(_reveal_source())
+    path.write_text(_reveal_source(), encoding="utf-8")
     return path
 
 
@@ -303,7 +303,7 @@ def test_unknown_precision_is_not_guessed(tmp_path):
     """Audio read from a file and arrays of unknown dtype must not get the first overload's precision."""
     pytest.importorskip("mypy")
     path = tmp_path / "unknown.py"
-    path.write_text(UNKNOWN_SOURCE)
+    path.write_text(UNKNOWN_SOURCE, encoding="utf-8")
     run = subprocess.run(
         [sys.executable, "-m", "mypy", "--config-file", str(ROOT / "pyproject.toml"), str(path)],
         capture_output=True,
@@ -327,7 +327,7 @@ def test_pyright_reveals_the_dtype(reveal_file):
     if command is None:
         pytest.skip("pyright is not installed")
     config = reveal_file.parent / "pyrightconfig.json"
-    config.write_text(json.dumps({"reportOverlappingOverload": "none", "reportMissingModuleSource": "none"}))
+    config.write_text(json.dumps({"reportOverlappingOverload": "none", "reportMissingModuleSource": "none"}), encoding="utf-8")
     run = subprocess.run(
         [*command, "--outputjson", "--pythonpath", sys.executable, "-p", str(config)],
         capture_output=True,

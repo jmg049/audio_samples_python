@@ -66,6 +66,7 @@ GUIDE = python_blocks(DOCS / "moving_from_librosa.rst")
 LOOKUP = python_blocks(DOCS / "librosa_migration.rst")
 _NAMESPACE: dict = {}
 _FAILED: list[int] = []
+_SKIPPED: list[int] = []
 
 
 @pytest.fixture(scope="module")
@@ -79,9 +80,15 @@ def test_the_guide_has_blocks():
 
 @pytest.mark.parametrize("line,code", GUIDE, ids=[f"line{n}" for n, _ in GUIDE])
 def test_guide_block(line, code, guide_dir, monkeypatch):
-    require(needed_packages(code))
     if _FAILED:
         pytest.fail(f"an earlier block failed (line {_FAILED[0]}); the blocks share a namespace")
+    if _SKIPPED:
+        pytest.skip(f"an earlier block was skipped (line {_SKIPPED[0]}); the blocks share a namespace")
+    try:
+        require(needed_packages(code))
+    except pytest.skip.Exception:
+        _SKIPPED.append(line)
+        raise
     monkeypatch.chdir(guide_dir)
     monkeypatch.setenv("MPLBACKEND", "Agg")
     try:

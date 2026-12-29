@@ -165,7 +165,7 @@ def test_no_nonexistent_constructors_in_docs():
     for fn in (aus.utils.snr, aus.utils.mse, aus.utils.correlation, aus.utils.align_signals):
         assert "from_mono_f32" not in fn.__doc__
         assert "zeros_mono_f32" not in fn.__doc__
-    assert "from_mono_f32" not in (PKG / "utils" / "__init__.pyi").read_text()
+    assert "from_mono_f32" not in (PKG / "utils" / "__init__.pyi").read_text(encoding="utf-8")
 
 
 # --------------------------------------------------------------------------
@@ -220,7 +220,7 @@ def test_cross_correlation_mixed_backing_and_unbiased():
 
 
 def _stub_class(path, cls_name):
-    tree = ast.parse(path.read_text())
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.ClassDef) and node.name == cls_name:
             return node

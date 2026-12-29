@@ -41,7 +41,7 @@ def test_spectrograms_stub_is_the_generated_copy():
         pytest.skip("cargo metadata could not locate the spectrograms crate")
     if not source.is_file():
         pytest.skip(f"the resolved spectrograms crate has no stub at {source}")
-    assert sync.TARGET.read_text() == sync.render(source.read_text()), (
+    assert sync.TARGET.read_text(encoding="utf-8") == sync.render(source.read_text(encoding="utf-8")), (
         "audio_samples/spectrograms.pyi differs from the spectrograms stub; run scripts/sync_spectrograms_stub.py"
     )
 

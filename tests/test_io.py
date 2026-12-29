@@ -661,17 +661,20 @@ def test_save_as_type_gives_the_file_converting_first_gives(tmp_path, ext, targe
 def test_save_as_type_makes_no_copy_of_the_signal(tmp_path):
     pytest.importorskip("resource")
     code = f"""
-import resource, numpy as np, audio_samples as aus
+import resource, sys, numpy as np, audio_samples as aus
 audio = aus.AudioSamples.new_mono(np.full(8_000_000, 0.25, dtype=np.float32), 44100)
 small = aus.AudioSamples.new_mono(np.full(1000, 0.25, dtype=np.float32), 44100)
 aus.io.save({str(tmp_path / "warm.wav")!r}, small, as_type=aus.SampleType.I16)
 before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 aus.io.save({str(tmp_path / "out.wav")!r}, audio, as_type=aus.SampleType.I16)
-print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - before)
+grown = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - before
+# ru_maxrss is in bytes on macOS and in KiB elsewhere.
+print(grown // 1024 if sys.platform == "darwin" else grown)
 """
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
-    # A converted copy would be 16 MB.
-    assert int(done.stdout) < 4_000
+    # A converted copy would be 16 MB. Where the file is not written through a memory map, the
+    # samples are converted through a fixed ring of 8 MiB, whatever the signal's length.
+    assert int(done.stdout) < 12_000
 
 
 def test_flac_md5_false_leaves_the_signature_out(tmp_path):

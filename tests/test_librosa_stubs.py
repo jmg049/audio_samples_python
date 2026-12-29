@@ -52,7 +52,7 @@ METHODS = (
 
 
 def _stub_defs(path: Path, cls: str | None = None) -> dict[str, list[ast.FunctionDef]]:
-    body = ast.parse(path.read_text()).body
+    body = ast.parse(path.read_text(encoding="utf-8")).body
     if cls is not None:
         body = next(n for n in body if isinstance(n, ast.ClassDef) and n.name == cls).body
     # All of a function's overloads, in order.

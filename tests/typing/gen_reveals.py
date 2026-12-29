@@ -142,7 +142,7 @@ def emit_function(lines: list[str], tag: str, target: str, fn: ast.FunctionDef, 
 def generate(stub: Path) -> str | None:
     mod = module_name(stub)
     is_pkg = stub.name == "__init__.pyi"
-    tree = ast.parse(stub.read_text())
+    tree = ast.parse(stub.read_text(encoding="utf-8"))
     imports, defined = [], []
     for node in tree.body:
         if isinstance(node, ast.Import):
@@ -213,7 +213,7 @@ def main() -> int:
         bad = False
         have = {p for p in OUT.glob("*.py")} if OUT.exists() else set()
         for p, text in want.items():
-            old = p.read_text() if p.exists() else ""
+            old = p.read_text(encoding="utf-8") if p.exists() else ""
             if old != text:
                 bad = True
                 sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), text.splitlines(True), str(p), "regenerated", n=1))
@@ -229,7 +229,7 @@ def main() -> int:
         if p not in want:
             p.unlink()
     for p, text in want.items():
-        p.write_text(text)
+        p.write_text(text, encoding="utf-8")
     print(f"wrote {len(want)} files, {sum(t.count('reveal_type(') - 1 for t in want.values())} reveals")
     return 0
 

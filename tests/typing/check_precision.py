@@ -29,7 +29,7 @@ SNAPSHOT = ROOT / "tests" / "typing" / "reveals.snapshot"
 
 def tags_by_line(path: Path) -> dict[int, str]:
     out, current = {}, None
-    for i, line in enumerate(path.read_text().splitlines(), 1):
+    for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         m = re.match(r"def (r_\w+)\(", line)
         if m:
             current = m.group(1)
@@ -111,7 +111,7 @@ def versions() -> str:
 def load() -> tuple[dict[str, str], str]:
     out, recorded = {}, ""
     if SNAPSHOT.exists():
-        for line in SNAPSHOT.read_text().splitlines():
+        for line in SNAPSHOT.read_text(encoding="utf-8").splitlines():
             if line.startswith("# versions: "):
                 recorded = line[len("# versions: "):]
             elif line and not line.startswith("#"):
@@ -124,7 +124,7 @@ def save(reveals: dict[str, str]) -> None:
     head = ("# What every stub overload gives under mypy and pyright. Written by\n"
             "# tests/typing/check_precision.py --update; checked by scripts/stubs.sh.\n"
             f"# versions: {versions()}\n")
-    SNAPSHOT.write_text(head + "".join(f"{k} = {v}\n" for k, v in sorted(reveals.items())))
+    SNAPSHOT.write_text(head + "".join(f"{k} = {v}\n" for k, v in sorted(reveals.items())), encoding="utf-8")
 
 
 def main() -> int:

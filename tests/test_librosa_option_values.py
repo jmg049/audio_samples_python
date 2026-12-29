@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import io
 
-import librosa
 import numpy as np
 import pytest
 import scipy.sparse
@@ -20,6 +19,8 @@ import audio_samples as aus
 from audio_samples import features, rhythm, sequence
 from audio_samples import effects as E
 from conftest import load_reference_fixture
+
+librosa = pytest.importorskip("librosa")
 
 fixture = load_reference_fixture("option_values")
 SR = fixture["sr"]
@@ -606,8 +607,8 @@ def test_file_object_errors(tmp_path):
     with pytest.raises(TypeError, match="seek"):
         aus.io.read(NoSeek())
     text = tmp_path / "t.txt"
-    text.write_text("RIFFxxxxWAVE")
-    with open(text) as f, pytest.raises(TypeError, match="binary"):
+    text.write_text("RIFFxxxxWAVE", encoding="utf-8")
+    with open(text, encoding="utf-8") as f, pytest.raises(TypeError, match="binary"):
         aus.io.read(f)
     with pytest.raises(FileNotFoundError):
         aus.io.read(tmp_path / "missing.wav")

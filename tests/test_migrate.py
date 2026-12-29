@@ -299,7 +299,7 @@ def test_not_provided_entries_have_a_reason_and_no_equivalent():
 
 def _document_rows():
     """(section, cells) for each row of the equivalence tables in the guide."""
-    lines = GUIDE.read_text().split("\n")
+    lines = GUIDE.read_text(encoding="utf-8").split("\n")
     section = ""
     rows = []
     for i, line in enumerate(lines):
@@ -591,7 +591,8 @@ def test_notebook_cells_share_imports_and_tolerate_ipython_syntax(tmp_path):
             ("code", "files = !ls\ny, sr = lb.load('a.wav')\nlb.stft?\n"),
             ("code", "%%time\nS = lb.stft(y)\n"),
             ("code", "%%bash\nlibrosa.stft > not_python\n"),
-        )
+        ),
+        encoding="utf-8",
     )
     findings, errors, files = check_paths([notebook])
     assert errors == [] and files == 1
@@ -601,9 +602,9 @@ def test_notebook_cells_share_imports_and_tolerate_ipython_syntax(tmp_path):
 
 def test_directories_are_searched_and_installed_code_skipped(tmp_path):
     (tmp_path / "pkg").mkdir()
-    (tmp_path / "pkg" / "a.py").write_text("import librosa\nlibrosa.stft(y)\n")
+    (tmp_path / "pkg" / "a.py").write_text("import librosa\nlibrosa.stft(y)\n", encoding="utf-8")
     (tmp_path / ".venv" / "lib").mkdir(parents=True)
-    (tmp_path / ".venv" / "lib" / "b.py").write_text("import librosa\nlibrosa.stft(y)\n")
+    (tmp_path / ".venv" / "lib" / "b.py").write_text("import librosa\nlibrosa.stft(y)\n", encoding="utf-8")
     findings, errors, files = check_paths([tmp_path])
     assert errors == [] and files == 1 and len(findings) == 1
 
@@ -625,13 +626,13 @@ def _run(*args, tmp_path=None):
 
 def test_exit_status(tmp_path):
     clean = tmp_path / "clean.py"
-    clean.write_text("import numpy\n")
+    clean.write_text("import numpy\n", encoding="utf-8")
     used = tmp_path / "used.py"
-    used.write_text("import librosa\nlibrosa.power_to_db(S)\n")
+    used.write_text("import librosa\nlibrosa.power_to_db(S)\n", encoding="utf-8")
     blocked = tmp_path / "blocked.py"
-    blocked.write_text("import librosa\nlibrosa.cite()\n")
+    blocked.write_text("import librosa\nlibrosa.cite()\n", encoding="utf-8")
     broken = tmp_path / "broken.py"
-    broken.write_text("def (:\n")
+    broken.write_text("def (:\n", encoding="utf-8")
 
     assert _run(clean).returncode == 0
     assert _run(used).returncode == 1
@@ -646,7 +647,7 @@ def test_exit_status(tmp_path):
 
 def test_json_output_with_summary(tmp_path, capsys):
     path = tmp_path / "a.py"
-    path.write_text("import librosa\nlibrosa.power_to_db(S)\nlibrosa.cite()\n")
+    path.write_text("import librosa\nlibrosa.power_to_db(S)\nlibrosa.cite()\n", encoding="utf-8")
     status = main(["--format", "json", str(path)])
     report = json.loads(capsys.readouterr().out)
     assert status == 1
@@ -663,7 +664,7 @@ def test_json_output_with_summary(tmp_path, capsys):
 
 def test_text_output_has_the_summary(tmp_path, capsys):
     path = tmp_path / "a.py"
-    path.write_text("import librosa\nlibrosa.power_to_db(S)\n")
+    path.write_text("import librosa\nlibrosa.power_to_db(S)\n", encoding="utf-8")
     main([str(path)])
     out = capsys.readouterr().out
     assert f"{path}:2: librosa.power_to_db(S)" in out
@@ -675,10 +676,10 @@ def test_text_output_has_the_summary(tmp_path, capsys):
 def test_files_are_never_changed(tmp_path):
     path = tmp_path / "a.py"
     source = "import librosa\nlibrosa.stft(y)\n"
-    path.write_text(source)
+    path.write_text(source, encoding="utf-8")
     before = path.stat().st_mtime_ns
     _run(path)
-    assert path.read_text() == source
+    assert path.read_text(encoding="utf-8") == source
     assert path.stat().st_mtime_ns == before
 
 

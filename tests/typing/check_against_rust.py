@@ -249,7 +249,7 @@ def read_tree(root: Path, base: str = "audio_samples", reexports: bool = True) -
     for path in sorted((root / base).rglob("*.pyi")):
         mod = module_name(path, root)
         is_pkg = path.name == "__init__.pyi"
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         scope = scope_of(tree, mod, is_pkg)
         if not reexports:
             scope = {**ANNOTATION_NAMES, **CLASS_NAMES, **scope}
@@ -493,8 +493,8 @@ def write_agreement(rep: Report, known_modules: set[str]) -> Path:
         lines.append("")
     WORK.mkdir(parents=True, exist_ok=True)
     out = WORK / "agreement.py"
-    out.write_text("\n".join(lines) + "\n")
-    (WORK / "agreement_index.json").write_text(json.dumps({str(k): v for k, v in index.items()}))
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (WORK / "agreement_index.json").write_text(json.dumps({str(k): v for k, v in index.items()}), encoding="utf-8")
     return out
 
 
@@ -504,7 +504,7 @@ def tool(name: str) -> str:
 
 
 def run_checkers(path: Path) -> list[str]:
-    index = {int(k): v for k, v in json.loads((WORK / "agreement_index.json").read_text()).items()}
+    index = {int(k): v for k, v in json.loads((WORK / "agreement_index.json").read_text(encoding="utf-8")).items()}
     failures: dict[int, list[str]] = {}
     proc = subprocess.run([sys.executable, "-m", "mypy", "--config-file", str(ROOT / "pyproject.toml"),
                            "--no-incremental", "--no-error-summary", "--hide-error-context", str(path)],
@@ -563,7 +563,7 @@ def main() -> int:
 
     listed = set()
     if UNTYPED.exists():
-        listed = {l.strip() for l in UNTYPED.read_text().splitlines() if l.strip() and not l.startswith("#")}
+        listed = {l.strip() for l in UNTYPED.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")}
     if opts.update_untyped:
         new = sorted(rep.untyped - listed)
         if new and UNTYPED.exists():
@@ -574,7 +574,7 @@ def main() -> int:
         UNTYPED.write_text("# Bindings whose Rust side gives no Python type for a parameter or the return\n"
                            "# (Any or Incomplete in stubs/generated), so their stub types cannot be checked\n"
                            "# against Rust. This list may only shrink; see tests/typing/check_against_rust.py.\n"
-                           + "".join(f"{n}\n" for n in sorted(rep.untyped)))
+                           + "".join(f"{n}\n" for n in sorted(rep.untyped)), encoding="utf-8")
         print(f"{UNTYPED.relative_to(ROOT)}: {len(rep.untyped)} entries")
     else:
         for n in sorted(rep.untyped - listed):

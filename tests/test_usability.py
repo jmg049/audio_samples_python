@@ -151,7 +151,7 @@ def test_pyproject_does_not_require_spectrograms_pip_package():
     pyproject = PKG_DIR.parent / "pyproject.toml"
     if not pyproject.exists():
         pytest.skip("installed from a wheel, no pyproject.toml next to the package")
-    text = pyproject.read_text()
+    text = pyproject.read_text(encoding="utf-8")
     deps = text.split("dependencies = [", 1)[1].split("]", 1)[0]
     assert "spectrograms" not in deps
 
@@ -350,7 +350,7 @@ def test_missing_file_raises_file_not_found(tmp_path):
 
 def test_non_audio_file_raises_type_error(tmp_path):
     bogus = tmp_path / "not_audio.wav"
-    bogus.write_text("this is not a wav file")
+    bogus.write_text("this is not a wav file", encoding="utf-8")
     with pytest.raises(TypeError) as info:
         aus.io.read(str(bogus))
     assert isinstance(info.value, aus.AudioError)
@@ -471,7 +471,7 @@ def test_package_docstring_examples_run():
 
 
 def _stub_tree(name: str) -> ast.Module:
-    return ast.parse((PKG_DIR / name).read_text())
+    return ast.parse((PKG_DIR / name).read_text(encoding="utf-8"))
 
 
 def test_audio_samples_stub_lists_every_runtime_member():
@@ -517,14 +517,14 @@ def test_stub_defaults_match_runtime():
 def test_stub_property_types_match_runtime(mono):
     assert isinstance(mono.dtype, str)
     assert isinstance(mono.shape, list)
-    src = (PKG_DIR / "__init__.pyi").read_text()
+    src = (PKG_DIR / "__init__.pyi").read_text(encoding="utf-8")
     assert "def dtype(self) -> str:" in src
     assert "def shape(self) -> list[int]:" in src
 
 
 def test_stubs_do_not_import_pip_spectrograms():
     for stub in PKG_DIR.glob("*.pyi"):
-        for node in ast.parse(stub.read_text()).body:
+        for node in ast.parse(stub.read_text(encoding="utf-8")).body:
             if isinstance(node, ast.ImportFrom):
                 assert node.module != "spectrograms", stub.name
             if isinstance(node, ast.Import):

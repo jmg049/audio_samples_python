@@ -354,7 +354,7 @@ def _load_fixture_cached(name: str):
     path = reference_fixture_dir() / f"{name}.json"
     if not path.is_file():
         return None
-    with open(path) as fh:
+    with open(path, encoding="utf-8") as fh:
         return _json.load(fh)
 
 
